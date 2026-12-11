@@ -428,24 +428,19 @@ class TraceEngineRuntimeImpl internal constructor(
             source.recycle()
 
             val frame = request.frame
-            val cropped = if (frame == null) {
+            val framed = if (frame == null) {
                 null
             } else {
-                traceCropRgba(
-                    rgba,
-                    decodedWidth,
-                    decodedHeight,
-                    traceCropIn(frame, decodedWidth, decodedHeight),
-                ) ?: throw TraceHostFailure(
+                traceFrameRgba(rgba, decodedWidth, decodedHeight, frame) ?: throw TraceHostFailure(
                     TraceFailureKind.OUT_OF_MEMORY,
                     "taking the chosen frame out of the photograph",
                 )
             }
             TraceInput(
-                rgba = cropped?.rgba ?: rgba,
-                width = cropped?.rect?.width ?: decodedWidth,
-                height = cropped?.rect?.height ?: decodedHeight,
-                frameNote = cropped?.let { traceCropNote(it.rect, decodedWidth, decodedHeight) }.orEmpty(),
+                rgba = framed?.rgba ?: rgba,
+                width = framed?.width ?: decodedWidth,
+                height = framed?.height ?: decodedHeight,
+                frameNote = framed?.note.orEmpty(),
             )
         }
 
