@@ -1722,6 +1722,8 @@ class FieldRepository(
         stageStep: Int? = null,
         customSegment: String? = null,
         overrideBaseName: String? = null,
+        derivedFromId: String? = null,
+        derivation: JsonObject? = null,
         onProgress: ((sent: Long, total: Long) -> Unit)? = null
     ): MediaFileDto {
         val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
@@ -1743,8 +1745,14 @@ class FieldRepository(
             stageStep = stageStep,
             customSegment = customSegment,
             overrideBaseName = overrideBaseName,
+            derivedFromId = derivedFromId,
+            derivation = derivation,
             onProgress = onProgress
         )
+    }
+
+    suspend fun fetchMediaInto(url: String, target: File) = withContext(Dispatchers.IO) {
+        FileOutputStream(target).use { sink -> writeObject(url, sink) }
     }
 
     private suspend fun uploadResolved(
@@ -1763,6 +1771,8 @@ class FieldRepository(
         stageStep: Int?,
         customSegment: String?,
         overrideBaseName: String? = null,
+        derivedFromId: String? = null,
+        derivation: JsonObject? = null,
         onProgress: ((sent: Long, total: Long) -> Unit)?
     ): MediaFileDto {
         val resolvedProcessing = processingRequests
@@ -1807,7 +1817,9 @@ class FieldRepository(
                             recordedAt = Instant.now().toString(),
                             location = location,
                             processingRequests = resolvedProcessing,
-                            extraMetadata = SpokenLanguages.metadata(null, SpokenLanguageChoices.forKey(uri.toString()), mediaType)
+                            extraMetadata = SpokenLanguages.metadata(null, SpokenLanguageChoices.forKey(uri.toString()), mediaType),
+                            derivedFromId = derivedFromId.blankToNull(),
+                            derivation = derivation
                         ),
                         target.checksum
                     )
@@ -2827,7 +2839,7 @@ private val NAME_KIND_WORD = mapOf(
     "DOCUMENT" to "Document"
 )
 
-private val NAME_RECORD_TYPE_WORD = mapOf(
+internal val NAME_RECORD_TYPE_WORD = mapOf(
     "artisan" to "Artisan",
     "product" to "Product",
     "tool" to "Tool",
