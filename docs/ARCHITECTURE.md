@@ -617,22 +617,26 @@ flowchart LR
     T1["Transcription backend"]
     W1["Transcript web"]
     A1["Transcript Android"]
+    E1["Trace engine<br/>web, Kotlin, spec, conformance"]
   end
   subgraph FR["documentation-portal (copies)"]
     Q2["backend/app/questionnaire"]
     T2["backend/app/transcription"]
     W2["transcript web tree"]
     A2["transcript Android tree"]
+    E2["frontend/lib/trace, android/core-*,<br/>trace-engine"]
   end
   Q1 -->|sync_questionnaire.py| Q2
   T1 -->|sync_transcription.py| T2
   W1 -->|sync_transcript_web.py| W2
   A1 -->|transcript_android.py| A2
+  E1 -->|sync_trace_engine.py| E2
   M[("shared/*.sha256<br/>questionnaire-features.json")]
   Q2 -.-> M
   T2 -.-> M
   W2 -.-> M
   A2 -.-> M
+  E2 -.-> M
   classDef accent fill:#762CB1,stroke:#5F1C93,color:#FFFFFF
   class M accent
 ```
@@ -644,6 +648,7 @@ flowchart LR
 | `shared/transcription.sha256` | the transcription backend and the transcript contract |
 | `shared/transcript-web.sha256` | the transcript viewer on the web |
 | `shared/android-transcript.sha256` | the transcript viewer on Android |
+| `shared/trace-engine.sha256` | the trace engine in both languages, its spec, presets golden, conformance suite and gates; see [TRACE_ENGINE.md](TRACE_ENGINE.md#shared-by-both-portals) |
 | `shared/questionnaire-features.json` | the parity registry: every feature, tagged by a test on all four clients |
 
 Never edit a copy here. Change designer-portal, run its sync script with `--to` this repository, and

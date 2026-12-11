@@ -9,6 +9,10 @@ on:
     paths:
       - "android/**"
       - ".github/workflows/android-build.yml"
+      - "frontend/lib/trace/**"
+      - "frontend/e2e/trace-conformance-unit.spec.ts"
+      - "scripts/tools/trace_engine_*.py"
+      - "trace-engine/**"
   workflow_dispatch:
 
 permissions:

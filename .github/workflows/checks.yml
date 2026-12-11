@@ -217,6 +217,14 @@ jobs:
           PEER_ENV_NAMES: CROSS_PORTAL_PEER_REPO SIBLING_REPO DESIGNER_PORTAL_DIR
         run: bash scripts/ci/peer_checkout.sh
 
+      - name: Trace engine manifest and conformance pairing
+        working-directory: .
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 scripts/tools/trace_engine_manifest.py --check
+          python3 scripts/tools/trace_engine_pairing.py --base "${BASE_SHA:-}"
+
       - name: Unit specs
         run: npm run test:unit
 
@@ -591,6 +599,9 @@ jobs:
             echo "Only the known pre-existing documentation problems were reported; the comment on this job says what each one is and who fixes it."
           fi
           exit 0
+
+      - name: Verify the trace engine's generated files are current
+        run: python3 scripts/tools/trace_engine_spec.py --check
 
   backend-db:
     name: Backend database tests (${{ matrix.shard }} of 2)
@@ -1060,6 +1071,16 @@ jobs:
           fi
           exit "$status"
 
+      - name: The trace engine manifest, in both portals
+        run: |
+          set -uo pipefail
+          status=0
+          python -m pytest -rs tests/test_trace_engine_parity.py | tee trace-engine-parity.log || status=1
+          if grep -q '^SKIPPED' trace-engine-parity.log; then
+            echo "::warning::the other portal's checkout has no shared/trace-engine.sha256 yet, so the cross-portal comparison was skipped."
+          fi
+          exit "$status"
+
   deploy-scripts:
     name: Deploy scripts
     runs-on: ubuntu-26.04
@@ -1203,6 +1224,7 @@ jobs:
           set -euo pipefail
           python3 scripts/sync_data_report.py --check
           python3 scripts/sync_field_voices.py --check
+          python3 scripts/sync_trace_engine.py --check
 
   comment-stripper:
     name: Comment stripper
