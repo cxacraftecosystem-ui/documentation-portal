@@ -150,13 +150,13 @@ async function open(browser: Browser, size: Size, theme: Theme): Promise<{ conte
   return { context, page, fake };
 }
 
-async function shoot(page: Page, variant: string) {
+async function shoot(page: Page, variant: string, fullPage = true) {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}" });
   await page.waitForTimeout(400);
   const dir = join(OUT, BOARD);
   mkdirSync(dir, { recursive: true });
-  await page.screenshot({ path: join(dir, `impl-${variant}.png`), fullPage: true });
+  await page.screenshot({ path: join(dir, `impl-${variant}.png`), fullPage });
 }
 
 for (const [label, size, theme] of [
@@ -169,19 +169,19 @@ for (const [label, size, theme] of [
     const { context, page, fake } = await open(browser, size, theme);
     try {
       await page.goto("/media");
-      await expect(page.getByText("Cleaned copy").first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText("Cleaned copy").locator("visible=true").first()).toBeVisible({ timeout: 60_000 });
       await shoot(page, `list-${label}`);
 
       await page.getByRole("button", { name: /^Open preview for Ajrakh-Block-Print_Bagru/ }).first().click();
       const viewer = page.getByRole("dialog", { name: /^Preview / });
       const action = viewer.getByRole("button", { name: "Clean photo" });
       await expect(action).toBeVisible({ timeout: 60_000 });
-      await shoot(page, `action-${label}`);
+      await shoot(page, `action-${label}`, false);
 
       await action.click();
       await expect(viewer.getByRole("button", { name: "Save" })).toBeEnabled({ timeout: 180_000 });
       await expect(viewer.getByText("Cleaned", { exact: true }).first()).toBeVisible();
-      await shoot(page, `wipe-${label}`);
+      await shoot(page, `wipe-${label}`, false);
     } finally {
       console.log(`[clean-photo ${label}] unanswered: ${[...new Set(fake.unanswered)].join(", ")}`);
       await context.close();

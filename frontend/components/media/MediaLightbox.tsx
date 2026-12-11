@@ -333,11 +333,11 @@ export function MediaLightbox({
       }}
     >
       <div
-        className="grid max-h-[92vh] w-full max-w-5xl gap-3 overflow-hidden rounded-lg bg-field-50 p-4 shadow-2xl"
+        className="grid max-h-[92vh] w-full max-w-5xl grid-cols-[minmax(0,1fr)] gap-3 overflow-hidden rounded-lg bg-field-50 p-4 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-64">
             <h2 className="truncate font-display font-bold text-2xl text-ink">{item.caption || item.name}</h2>
             <p className="text-sm text-ink-muted">{mediaLabel(item)}</p>
             <CleanedCopyChips media={item} onOpen={(id) => void openRelated(id)} className="mt-1.5" />
