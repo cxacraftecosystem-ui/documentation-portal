@@ -17,7 +17,7 @@ test.describe("the stage table is the engine's, transcribed", () => {
     expect(TRACE_STAGES.map((stage) => stage.id)).toEqual(stageIds());
   });
 
-  test("there are nineteen of them, counted from the table rather than remembered", () => {
+  test("there are twenty-one of them, counted from the table rather than remembered", () => {
     expect(TRACE_STAGE_COUNT).toBe(TRACE_STAGES.length);
     expect(TRACE_STAGE_COUNT).toBe(stageIds().length);
   });
@@ -44,8 +44,8 @@ test.describe("the sentence beside the spinner", () => {
   });
 
   test("it counts stages rather than quoting a percentage", () => {
-    expect(traceProgressSentence("edge", "Detecting edges")).toBe("Detecting edges. Stage 9 of 19.");
-    expect(traceProgressSentence("orient", "Reading orientation")).toContain("Stage 1 of 19");
+    expect(traceProgressSentence("edge", "Detecting edges")).toBe("Detecting edges. Stage 11 of 21.");
+    expect(traceProgressSentence("orient", "Reading orientation")).toContain("Stage 1 of 21");
   });
 
   test("an unknown stage is described by its label alone rather than by a wrong number", () => {
@@ -57,8 +57,8 @@ test.describe("the weights, and what they are before a machine has measured any"
   test("UNWEIGHTED is the engine's own even spacing and admits it", () => {
     expect(UNWEIGHTED.measured).toBe(false);
     expect(UNWEIGHTED.startFractions.orient).toBe(0);
-    expect(UNWEIGHTED.startFractions.edge).toBeCloseTo(8 / 19, 10);
-    expect(UNWEIGHTED.startFractions.assemble).toBeCloseTo(18 / 19, 10);
+    expect(UNWEIGHTED.startFractions.edge).toBeCloseTo(10 / 21, 10);
+    expect(UNWEIGHTED.startFractions.assemble).toBeCloseTo(20 / 21, 10);
     expect(Math.max(...Object.values(UNWEIGHTED.startFractions))).toBeLessThan(1);
   });
 
@@ -84,7 +84,7 @@ test.describe("the weights, and what they are before a machine has measured any"
     const edgeStart = weights.startFractions.edge;
     const vectoriseStart = weights.startFractions.vectorise;
     expect(vectoriseStart - edgeStart).toBeGreaterThan(0.85);
-    expect(UNWEIGHTED.startFractions.vectorise - UNWEIGHTED.startFractions.edge).toBeCloseTo(8 / 19, 10);
+    expect(UNWEIGHTED.startFractions.vectorise - UNWEIGHTED.startFractions.edge).toBeCloseTo(8 / 21, 10);
   });
 
   test("no timings, and timings that sum to nothing, both answer UNWEIGHTED rather than dividing by zero", () => {

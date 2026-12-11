@@ -310,12 +310,13 @@ class TraceParamsTest {
     }
 
     @Test
-    fun theNoiseSliderSaysSoWhenTheMedianFilterIsChosen() {
+    fun theNoiseSliderIsInactiveOnlyWhenNoiseRemovalIsNone() {
         val slider = TRACE_SLIDERS.first { it.key == "preprocess.denoiseStrength" }
         val median = traceValuesOf("""{"preprocess":{"denoise":"MEDIAN"}}""")
-        val reason = traceInactiveReason(slider, median)
-        assertNotNull("The median case is the whole reason this function exists", reason)
-        assertTrue(reason!!.contains("fixed radius"))
+        assertNull(traceInactiveReason(slider, median))
+        assertNull(traceInactiveReason(slider, traceValuesOf("""{"preprocess":{"denoise":"AUTO"}}""")))
+        val none = traceValuesOf("""{"preprocess":{"denoise":"NONE"}}""")
+        assertEquals("Noise removal is set to None.", traceInactiveReason(slider, none))
 
         val bilateral = traceValuesOf("""{"preprocess":{"denoise":"BILATERAL"}}""")
         assertNull(traceInactiveReason(slider, bilateral))

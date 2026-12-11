@@ -396,11 +396,8 @@ fun traceInactiveReason(control: TraceControl, values: TraceValues): String? {
             values.number("preprocess.unsharpAmount")
                 ?.takeIf { it <= 0.0 }
                 ?.let { "“Sharpen amount” is 0." }
-        "preprocess.denoiseStrength" -> when (values.choice("preprocess.denoise")) {
-            "NONE" -> "The noise filter is set to None."
-            "MEDIAN" -> "The median filter uses a fixed radius, set under “Median radius”."
-            else -> null
-        }
+        "preprocess.denoiseStrength" ->
+            if (values.choice("preprocess.denoise") == "NONE") "Noise removal is set to None." else null
         else -> null
     }
 }
