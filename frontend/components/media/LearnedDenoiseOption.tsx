@@ -72,7 +72,7 @@ export function LearnedCleanProgressBar({ progress }: { progress: LearnedCleanPr
   if (progress === null || progress.total <= 0) return null;
   const percent = (progress.done / progress.total) * 100;
   return (
-    <div className="grid gap-1" data-testid="learned-denoise-progress">
+    <div className="grid gap-1 px-1" data-testid="learned-denoise-progress">
       <p className="text-xs tabular-nums text-ink-500">
         Cleaning · {Math.round(percent)}%
       </p>
