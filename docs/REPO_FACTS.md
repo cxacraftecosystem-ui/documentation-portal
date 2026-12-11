@@ -133,7 +133,7 @@ no key is skipped wherever it sits.
 | Surface | Files | Cases | Runner |
 |---|---|---|---|
 | Backend unit (`backend/tests/`) | 294 | 3341 `def test_` | `python -m pytest -q` from `backend/` |
-| Web end-to-end (`frontend/e2e/`) | 204 | 1999 `test(` | Playwright, `frontend/playwright.config.ts` |
+| Web end-to-end (`frontend/e2e/`) | 206 | 2006 `test(` | Playwright, `frontend/playwright.config.ts` |
 | Android unit (`android/app/src/test/`) | 251 | 1880 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
 | Android instrumented | 75 | 334 `@Test` | not run in CI |
 
