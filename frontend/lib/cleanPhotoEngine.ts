@@ -1,0 +1,56 @@
+export interface CleanPhotoEngineOptions {
+  readonly mode?: string;
+  readonly strength?: number;
+  readonly deblock?: boolean;
+  readonly evenLighting?: boolean;
+}
+
+export interface CleanPhotoEngineReport {
+  readonly method: "CLEAN_PHOTO";
+  readonly engineVersion: string;
+  readonly params: Readonly<Record<string, unknown>>;
+  readonly sigmaY_before: number;
+  readonly sigmaY_after: number;
+  readonly sigmaCb: number;
+  readonly sigmaCr: number;
+  readonly blockiness: number;
+  readonly deblocked: boolean;
+  readonly flattened: boolean;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface CleanedPhoto {
+  readonly blob: Blob;
+  readonly report: CleanPhotoEngineReport;
+  readonly width: number;
+  readonly height: number;
+}
+
+export type CleanPhotoFile = (file: Blob, options?: CleanPhotoEngineOptions, signal?: AbortSignal) => Promise<CleanedPhoto>;
+
+export interface CleanPhotoEngine {
+  readonly cleanPhotoFile: CleanPhotoFile;
+  readonly evenLighting: boolean;
+}
+
+let enginePromise: Promise<CleanPhotoEngine | null> | null = null;
+
+async function importCleanPhotoEngine(): Promise<CleanPhotoEngine | null> {
+  return null;
+}
+
+export function loadCleanPhoto(): Promise<CleanPhotoEngine | null> {
+  if (enginePromise === null) {
+    const started = importCleanPhotoEngine().catch(() => {
+      if (enginePromise === started) enginePromise = null;
+      return null;
+    });
+    enginePromise = started;
+  }
+  return enginePromise;
+}
+
+export function isCleanCancelled(error: unknown): boolean {
+  return error instanceof Error && (error.name === "TraceCancelledError" || error.name === "AbortError");
+}
