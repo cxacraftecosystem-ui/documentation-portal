@@ -1,4 +1,4 @@
-package com.fieldrepository.app.explorer.shots
+package com.fieldrepository.app
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
