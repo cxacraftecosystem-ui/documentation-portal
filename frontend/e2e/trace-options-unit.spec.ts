@@ -228,11 +228,10 @@ test.describe("the numeric readout", () => {
 });
 
 test.describe("inactiveReason, whose every arm was read off engine/pipeline.ts", () => {
-  test("THE TRAP: the median filter never reads Noise reduction, and says so", () => {
+  test("noise strength scales every filter except None", () => {
     const median = choose(defaults, "preprocess.denoise", "MEDIAN");
-    expect(inactiveReason("preprocess.denoiseStrength", median)).toBe(
-      "The median filter works from a fixed radius set under “Median radius”, not from this."
-    );
+    expect(inactiveReason("preprocess.denoiseStrength", median)).toBeNull();
+    expect(inactiveReason("preprocess.denoiseStrength", choose(defaults, "preprocess.denoise", "AUTO"))).toBeNull();
     expect(inactiveReason("preprocess.medianRadius", median)).toBeNull();
     expect(inactiveReason("preprocess.medianRadius", defaults)).toContain("Median");
 
@@ -240,7 +239,7 @@ test.describe("inactiveReason, whose every arm was read off engine/pipeline.ts",
     expect(inactiveReason("preprocess.denoiseStrength", bilateral)).toBeNull();
 
     const none = choose(defaults, "preprocess.denoise", "NONE");
-    expect(inactiveReason("preprocess.denoiseStrength", none)).toContain("None");
+    expect(inactiveReason("preprocess.denoiseStrength", none)).toBe("Noise removal is set to None.");
   });
 
   test("the edge settings answer to the engine that is actually selected", () => {

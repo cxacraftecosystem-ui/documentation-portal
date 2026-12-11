@@ -11,8 +11,8 @@ import org.junit.Test
 class TraceSurfaceTest {
 
     @Test
-    fun theNineteenStagesAreTheEnginesOwnInTheEnginesOwnOrder() {
-        assertEquals(19, TRACE_STAGE_COUNT)
+    fun theTwentyOneStagesAreTheEnginesOwnInTheEnginesOwnOrder() {
+        assertEquals(21, TRACE_STAGE_COUNT)
         assertEquals(Stages.ALL.map { it.id to it.label }, TRACE_STAGES.map { it.id to it.label })
         assertEquals("Both tables are the same list now", TRACE_STAGES, TRACE_ENGINE_STAGES)
         assertEquals(TRACE_STAGES.size, TRACE_STAGES.map { it.id }.toSet().size)
@@ -24,7 +24,7 @@ class TraceSurfaceTest {
     @Test
     fun bothTablesSpeakTheSameNumberForTheSameEvent() {
         val skeleton = TraceProgress("skeleton", "Finding centrelines", 0.5f)
-        assertEquals("Finding centrelines. Stage 13 of 19.", traceProgressSentence(skeleton))
+        assertEquals("Finding centrelines. Stage 15 of 21.", traceProgressSentence(skeleton))
         assertEquals(traceProgressSentence(skeleton), traceProgressSentence(skeleton, TRACE_ENGINE_STAGES))
     }
 
@@ -32,8 +32,8 @@ class TraceSurfaceTest {
     fun theUnweightedBarIsTheEnginesOwnStageCount() {
         val weights = TraceProgressWeights.Unweighted
         assertEquals(0f, weights.fractionAt("orient", 0.5f), 1e-6f)
-        assertEquals(8f / 19f, weights.fractionAt("edge", 0f), 1e-6f)
-        assertEquals(18f / 19f, weights.fractionAt("assemble", 0f), 1e-6f)
+        assertEquals(10f / 21f, weights.fractionAt("edge", 0f), 1e-6f)
+        assertEquals(20f / 21f, weights.fractionAt("assemble", 0f), 1e-6f)
     }
 
     @Test
