@@ -1,13 +1,61 @@
 package com.fieldrepository.app.ui.trace
 
 import com.offlinetracer.pipeline.Subjects
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import kotlin.math.abs
+import kotlin.math.floor
 
 class TraceParamsTest {
+
+    private val spec: JsonObject by lazy {
+        val file = File("../../trace-engine/spec.json")
+        assertTrue(
+            "expected the shared spec at ${file.absolutePath}. If the tree moved, fix the path rather " +
+                "than delete the assertion.",
+            file.exists(),
+        )
+        Json.parseToJsonElement(file.readText(Charsets.UTF_8)).jsonObject
+    }
+
+    private val specFields: List<JsonObject> by lazy {
+        spec.getValue("fields").jsonArray.map { it.jsonObject }
+    }
+
+    private val surfaced: List<JsonObject> by lazy {
+        specFields.filter { it.text("control") != "none" }
+    }
+
+    private fun specEntry(key: String): JsonObject = surfaced.first { it.text("key") == key }
+
+    private fun JsonObject.text(name: String): String? = this[name]?.jsonPrimitive?.contentOrNull
+
+    private fun JsonObject.number(name: String): Double? = this[name]?.jsonPrimitive?.doubleOrNull
+
+    private fun everyLeaf(): Map<String, TraceValue> = TRACE_CONTROLS.associate { control ->
+        control.key to when (control) {
+            is TraceSlider -> TraceValue.Num(control.min)
+            is TraceToggle -> TraceValue.Flag(false)
+            is TraceChoice -> TraceValue.Choice(control.options.first().value)
+            is TraceNumberChoice -> TraceValue.Num(control.options.first().value)
+        }
+    }
+
+    private fun valuesOf(leaves: Map<String, TraceValue> = everyLeaf()): TraceValues =
+        TraceValues(leaves, "{}")
 
     @Test
     fun theFourKindsAccountForEveryControl() {
@@ -19,46 +67,91 @@ class TraceParamsTest {
     }
 
     @Test
-    fun theTableIsSeventeenSlidersNineTogglesFourChoicesAndOneNamedOption() {
-        assertEquals(17, TRACE_SLIDERS.size)
-        assertEquals(9, TRACE_TOGGLES.size)
-        assertEquals(4, TRACE_CHOICES.size)
+    fun theHandsetDrawsEverySettingTheSpecSurfacesAndNothingElse() {
+        val keys = TRACE_CONTROLS.map { it.key }
+        assertEquals("A control appears under two rows", keys.size, keys.toSet().size)
+        assertEquals(
+            "Every setting the spec surfaces is on the phone, and nothing else is",
+            surfaced.map { it.text("key")!! }.toSet(),
+            keys.toSet(),
+        )
+        assertEquals(surfaced.size, TRACE_PARAM_COUNT)
         assertEquals(1, TRACE_NUMBER_CHOICES.size)
-        assertEquals(31, TRACE_PARAM_COUNT)
+        specFields
+            .filter { it.text("control") == "none" }
+            .forEach { assertTrue(it.text("hiddenReason").orEmpty().length > 20) }
     }
 
     @Test
-    fun noControlIsListedTwice() {
-        val keys = TRACE_CONTROLS.map { it.key }
-        assertEquals("A control appears under two rows", keys.size, keys.toSet().size)
+    fun everyLabelHintAndGroupIsTheSpecsOwn() {
+        TRACE_CONTROLS.forEach { control ->
+            val entry = specEntry(control.key)
+            assertEquals("the label for ${control.key} has drifted", entry.text("label"), control.label)
+            assertEquals("the hint for ${control.key} has drifted", entry.text("help"), control.hint)
+            assertEquals("the group for ${control.key} has drifted", entry.text("uiGroup"), control.group)
+        }
+        assertEquals(
+            spec.getValue("uiGroups").jsonArray.map { it.jsonPrimitive.content },
+            TRACE_GROUPS,
+        )
+    }
+
+    @Test
+    fun everySliderBoundIsTheSpecsOwn() {
+        TRACE_SLIDERS.forEach { slider ->
+            val entry = specEntry(slider.key)
+            assertEquals("${slider.key}'s min has drifted", entry.number("uiMin"), slider.min)
+            assertEquals("${slider.key}'s max has drifted", entry.number("uiMax"), slider.max)
+            assertEquals("${slider.key}'s step has drifted", entry.number("step"), slider.step)
+        }
+    }
+
+    @Test
+    fun everyChoiceOffersExactlyTheSpecsSelectableOptions() {
+        TRACE_CHOICES.forEach { choice ->
+            val enumName = specEntry(choice.key).text("enum")!!
+            val expected = spec.getValue("enums").jsonObject.getValue(enumName).jsonArray
+                .map { it.jsonObject }
+                .filter { it["selectable"]?.jsonPrimitive?.booleanOrNull != false }
+                .map { it.text("value")!! to it.text("label")!! }
+            assertEquals("${choice.key}'s options have drifted", expected, choice.options.map { it.value to it.label })
+        }
+        assertTrue(
+            "The thinning kernel is a setting on the phone now",
+            TRACE_CHOICES.any { it.key == "cleanup.thinning" },
+        )
+    }
+
+    @Test
+    fun theResolutionOptionsSitInsideTheSpecsRange() {
+        val entry = specEntry("preprocess.workingLongEdge")
+        val low = entry.number("uiMin")!!
+        val high = entry.number("uiMax")!!
+        assertEquals(3, TRACE_RESOLUTION.size)
+        TRACE_RESOLUTION.forEach { option ->
+            assertTrue("${option.label} is outside $low..$high", option.value in low..high)
+            assertTrue(option.note.startsWith("${option.value.toInt()} px."))
+        }
+        assertEquals(TRACE_RESOLUTION, TRACE_NUMBER_CHOICES.single().options)
+    }
+
+    @Test
+    fun thePrimarySurfaceIsTheSpecsPrimaryTierWithItsHandsetOverrides() {
+        val expected = surfaced
+            .filter { (it.text("androidTier") ?: it.text("tier")) == "primary" }
+            .map { it.text("key")!! }
+        assertEquals(expected.sorted(), TRACE_PRIMARY_KEYS.sorted())
+        assertEquals(TRACE_CONTROLS.count { it.tier == TraceTier.ADVANCED }, TRACE_ADVANCED_COUNT)
     }
 
     @Test
     fun everyControlNamesALeafTheEngineHas() {
         TRACE_CONTROLS.forEach { control ->
             assertTrue(
-                "${control.key} is not a leaf of the engine's parameter tree, so its row would draw " +
-                    "nothing and `traceMissingKeys` would report it forever.",
+                "${control.key} is not a leaf of the engine's parameter tree, so its row would draw nothing",
                 traceIsLeafKey(control.key),
             )
         }
-    }
-
-    @Test
-    fun everyCutControlNamesALeafTheEngineHas() {
-        TRACE_CUT.keys.forEach { key ->
-            assertTrue("$key is cut but is not an engine leaf", traceIsLeafKey(key))
-            assertTrue("$key is in the cut list AND in the table", TRACE_CONTROLS.none { it.key == key })
-        }
-    }
-
-    @Test
-    fun everyControlIsDrawnSomewhere() {
-        val primary = TRACE_CONTROLS.count { it.tier == TraceTier.PRIMARY }
-        val advanced = TRACE_CONTROLS.count { it.tier == TraceTier.ADVANCED }
-        val export = TRACE_CONTROLS.count { it.tier == TraceTier.EXPORT }
-        assertEquals(TRACE_PARAM_COUNT, primary + advanced + export)
-        assertEquals(TRACE_ADVANCED_COUNT, advanced)
     }
 
     @Test
@@ -76,7 +169,44 @@ class TraceParamsTest {
         val row = TRACE_CONTROLS.firstOrNull { it.key == "output.background" }
         assertNotNull("A relocated control must stay in the table, or nothing can report what a preset did to it", row)
         assertEquals(TraceTier.EXPORT, row!!.tier)
-        assertEquals(TRACE_GROUP_EXPORT, row.group)
+        assertEquals("Export", row.group)
+        assertEquals(
+            listOf("output.background"),
+            TRACE_CONTROLS.filter { it.tier == TraceTier.EXPORT }.map { it.key },
+        )
+        val toggle = row as TraceToggle
+        assertEquals(TraceValue.Num(TRACE_OPAQUE_WHITE), toggle.patch(true)["output.background"])
+        assertEquals(TraceValue.Absent, toggle.patch(false)["output.background"])
+    }
+
+    @Test
+    fun theEssentialSetPlusTheDisclosuresSetIsTheWholeTable() {
+        val primary = TRACE_CONTROLS.filter { it.tier == TraceTier.PRIMARY }.map { it.key }
+        val advanced = TRACE_CONTROLS.filter { it.tier == TraceTier.ADVANCED }.map { it.key }
+        assertEquals(emptySet<String>(), primary.toSet() intersect advanced.toSet())
+        assertEquals(
+            TRACE_CONTROLS.map { it.key }.toSet() - "output.background",
+            (primary + advanced).toSet(),
+        )
+    }
+
+    @Test
+    fun everyHiddenControlIsReachableThroughExactlyOneGroupHeading() {
+        val values = valuesOf()
+        val groups = traceAdvancedGroups(values)
+        val drawn = groups.flatMap { it.second }.map { it.key }
+        val advanced = TRACE_CONTROLS.filter { it.tier == TraceTier.ADVANCED }.map { it.key }
+        assertEquals("A control is drawn under two headings", drawn.size, drawn.toSet().size)
+        assertEquals(advanced.toSet(), drawn.toSet())
+        assertEquals(TRACE_ADVANCED_COUNT, traceAdvancedRevealed(values))
+        assertTrue(groups.all { it.first in TRACE_GROUPS })
+        assertEquals(
+            groups.map { it.first }.sortedBy { TRACE_GROUPS.indexOf(it) },
+            groups.map { it.first },
+        )
+        assertTrue("A heading was drawn over nothing", groups.none { it.second.isEmpty() })
+        assertFalse("Export" in groups.map { it.first })
+        assertTrue("Auto-detect" in groups.map { it.first })
     }
 
     @Test
@@ -89,15 +219,21 @@ class TraceParamsTest {
     @Test
     fun travelAndValueAreInverses() {
         TRACE_SLIDERS.forEach { slider ->
-            listOf(0.0, 0.25, 0.5, 0.75, 1.0).forEach { t ->
-                val value = slider.valueAt(t.toFloat())
+            listOf(0f, 0.1f, 0.25f, 0.5f, 0.75f, 0.9f, 1f).forEach { t ->
+                val value = slider.valueAt(t)
+                assertTrue(
+                    "${slider.key} produced $value at travel $t, outside ${slider.min}..${slider.max}",
+                    value >= slider.min - 1e-9 && value <= slider.max + 1e-9,
+                )
                 val back = slider.fractionOf(value)
-                val again = slider.valueAt(back)
-                assertEquals(
-                    "${slider.key} does not round-trip at travel $t",
-                    value,
-                    again,
-                    slider.step,
+                val stepTravel = if (slider.max > slider.min) {
+                    (slider.step / (slider.max - slider.min)).toFloat()
+                } else {
+                    1f
+                }
+                assertTrue(
+                    "${slider.key} is not its own inverse at travel $t: $t -> $value -> $back",
+                    abs(back - t) <= maxOf(stepTravel * 4f, 0.02f),
                 )
             }
         }
@@ -108,10 +244,14 @@ class TraceParamsTest {
         val blob = TRACE_SLIDERS.first { it.key == "cleanup.minBlobArea" }
         assertEquals(TraceScale.SQUARE, blob.scale)
         assertTrue(
-            "A quarter of the track must reach about 64, where 15 of the 26 preset values live",
+            "A quarter of the track must reach about 64, where most preset values live",
             blob.valueAt(0.25f) <= 70.0,
         )
         assertEquals("The range itself is unchanged", 1000.0, blob.valueAt(1f), 0.5)
+
+        val path = TRACE_SLIDERS.first { it.key == "output.minPathLength" }
+        assertEquals(TraceScale.SQUARE, path.scale)
+        assertTrue(path.fractionOf(40.0) > 0.35f)
     }
 
     @Test
@@ -127,14 +267,26 @@ class TraceParamsTest {
     fun theSnapRemovesBinaryFloatingPointDust() {
         val sharpen = TRACE_SLIDERS.first { it.key == "preprocess.unsharpAmount" }
         assertEquals(0.35, sharpen.snap(0.35000000000000003), 0.0)
+        TRACE_SLIDERS.forEach { slider ->
+            (0..40).forEach { i ->
+                val text = traceFormatValue(slider.valueAt(i / 40f), slider.step)
+                assertTrue("${slider.key} formatted a value as $text", text.length <= 8)
+                assertNotNull(text.toDoubleOrNull())
+            }
+        }
     }
 
     @Test
     fun anIntegralSliderSendsAWholeNumber() {
         val blob = TRACE_SLIDERS.first { it.key == "cleanup.minBlobArea" }
         assertTrue(blob.integral)
-        val patch = blob.patch(23.9999)
-        assertEquals(TraceValue.Num(24.0), patch["cleanup.minBlobArea"])
+        assertEquals(TraceValue.Num(24.0), blob.patch(23.9999)["cleanup.minBlobArea"])
+        TRACE_SLIDERS.filter { it.integral }.forEach { slider ->
+            (0..20).forEach { i ->
+                val number = (slider.patch(slider.valueAt(i / 20f))[slider.key] as TraceValue.Num).value
+                assertEquals("${slider.key} committed $number", floor(number), number, 0.0)
+            }
+        }
     }
 
     @Test
@@ -167,6 +319,10 @@ class TraceParamsTest {
 
         val bilateral = traceValuesOf("""{"preprocess":{"denoise":"BILATERAL"}}""")
         assertNull(traceInactiveReason(slider, bilateral))
+
+        val radius = TRACE_SLIDERS.first { it.key == "preprocess.medianRadius" }
+        assertNull(traceInactiveReason(radius, median))
+        assertNotNull(traceInactiveReason(radius, bilateral))
     }
 
     @Test
@@ -183,16 +339,6 @@ class TraceParamsTest {
         val sigma = TRACE_SLIDERS.first { it.key == "edge.flow.sigmaM" }
         assertNull(traceInactiveReason(sigma, traceValuesOf("""{"edge":{"engine":"FDOG"}}""")))
         assertNotNull(traceInactiveReason(sigma, traceValuesOf("""{"edge":{"engine":"CANNY"}}""")))
-    }
-
-    @Test
-    fun aHealthyTreeIsMissingNothing() {
-        assertEquals(emptyList<String>(), traceMissingKeys(traceValuesOfParams(defaults())))
-    }
-
-    @Test
-    fun anEmptyTreeReportsEveryControlAsMissing() {
-        assertEquals(TRACE_PARAM_COUNT, traceMissingKeys(traceValuesOf("{}")).size)
     }
 
     @Test
@@ -224,11 +370,28 @@ class TraceParamsTest {
     }
 
     @Test
+    fun thePanelNoLongerTalksAboutSettingsThePhoneLacks() {
+        val panel = File("src/main/java/com/fieldrepository/app/ui/trace/TracePanel.kt")
+        assertTrue("expected the trace panel at ${panel.absolutePath}", panel.exists())
+        val source = panel.readText(Charsets.UTF_8)
+        listOf("available on this phone", "hidden on this version", "traceMissingKeys").forEach {
+            assertFalse("The panel still says \"$it\"; every spec setting is on the phone", source.contains(it))
+        }
+    }
+
+    @Test
     fun anUnchangedTreeReportsNothing() {
         val values = traceValuesOfParams(defaults())
         assertEquals(emptyList<String>(), traceChangedLabels(values, values))
         assertNull(traceOverwriteNotice("A style", values, values))
         assertNull(traceHiddenChangedSentence(emptyList()))
+        listOf(
+            emptySet<TraceTier>(),
+            setOf(TraceTier.PRIMARY),
+            setOf(TraceTier.PRIMARY, TraceTier.ADVANCED, TraceTier.EXPORT),
+        ).forEach { visible ->
+            assertEquals(emptyList<String>(), traceChangedHiddenLabels(values, values, visible))
+        }
     }
 
     @Test
@@ -244,19 +407,18 @@ class TraceParamsTest {
 
     @Test
     fun theToggleCountsOnlyWhatThePressReveals() {
-        val before = traceValuesOfParams(defaults())
-        val after = traceValuesOfParams(
-            traceApplyLeaves(defaults(), mapOf("output.background" to TraceValue.Num(TRACE_OPAQUE_WHITE)))
+        val before = valuesOf()
+        val after = valuesOf(
+            everyLeaf() +
+                ("edge.blurSigma" to TraceValue.Num(4.0)) +
+                ("output.background" to TraceValue.Absent),
         )
-        assertEquals(
-            "The background lives on the export step, so the disclosure must not claim it",
-            emptyList<String>(),
-            traceChangedBehindDisclosure(before, after),
+        val behind = traceChangedBehindDisclosure(before, after)
+        assertEquals("Only the advanced tier is behind this press", listOf("Pre-blur"), behind)
+        assertTrue(
+            "White background" in traceChangedHiddenLabels(before, after, setOf(TraceTier.PRIMARY)),
         )
-        assertEquals(
-            listOf("White background"),
-            traceChangedHiddenLabels(before, after, setOf(TraceTier.PRIMARY, TraceTier.ADVANCED)),
-        )
+        assertFalse("White background" in behind)
     }
 
     @Test
@@ -286,6 +448,7 @@ class TraceParamsTest {
         assertEquals(TRACE_DEFAULT_SUBJECT_ID, traceSubjectFor("  "))
         assertEquals(TRACE_DEFAULT_SUBJECT_ID, traceSubjectFor("SOMETHING_NOBODY_DECLARED"))
         assertEquals("textile", traceSubjectFor("SAREE"))
+        assertEquals("wood-carving", traceSubjectFor("DECORATIVE"))
     }
 
     private fun defaults() = com.offlinetracer.pipeline.TraceParams()

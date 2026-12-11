@@ -642,14 +642,6 @@ private fun TracePanelOpen(
         failure?.let { TracePanelNote(warning = true, text = it, polite = true) }
         notice?.let { TracePanelNote(warning = false, text = it, polite = true) }
 
-        val missing = remember(current) { traceMissingKeys(current) }
-        if (missing.isNotEmpty()) {
-            TracePanelNote(
-                warning = true,
-                text = "${missing.size} of ${TRACE_PARAM_COUNT} settings aren't available on this phone.",
-            )
-        }
-
         TraceStylePicker(
             styles = tables.styles,
             selectedId = styleId,
@@ -957,15 +949,7 @@ private fun TraceAdvancedSection(
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (revealed == 0) {
-            TracePanelLabel("The other settings")
-            Text(
-                "No other settings are available on this phone.",
-                color = MaterialTheme.field.muted,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            return@Column
-        }
+        if (revealed == 0) return@Column
 
         Row(
             modifier = Modifier
