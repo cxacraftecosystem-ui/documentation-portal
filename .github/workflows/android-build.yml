@@ -90,7 +90,7 @@ jobs:
           else
             echo "::warning::No app/src/test sources exist; :app:testDebugUnitTest is a placeholder (NO-SOURCE) and asserts nothing."
           fi
-          ./gradlew :app:testDebugUnitTest             :core-imaging:test :core-vector:test :core-pipeline:test :core-export:test             --console=plain
+          ./gradlew :app:testDebugUnitTest             :core-imaging:test :core-vector:test :core-pipeline:test :core-export:test :core-models:test             --console=plain
 
       - name: Android Lint (debug)
         id: lint

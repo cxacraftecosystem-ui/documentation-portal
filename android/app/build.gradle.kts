@@ -180,6 +180,7 @@ dependencies {
     implementation(project(":core-vector"))
     implementation(project(":core-pipeline"))
     implementation(project(":core-export"))
+    implementation(project(":core-models"))
 
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core-ktx:1.19.1")
