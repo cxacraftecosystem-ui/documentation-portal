@@ -96,6 +96,9 @@ import {
 import { Toggle } from "@/components/ui/Toggle";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { ButtonRow } from "@/components/ui/ButtonRow";
+import { LearnedModelDownload } from "./LearnedModelDownload";
+import { LEARNED_EDGE_ENGINE, edgeEngineOptions, edgeEngineValue, learnedEdgePatch, learnedEdgeProvenance } from "./learnedModels";
+import { useLearnedModel, type LearnedModelState } from "./useLearnedModel";
 
 const PREVIEW_BOX_PX = 420;
 
@@ -166,6 +169,7 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
   const [done, setDone] = useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [advancedMounted, setAdvancedMounted] = useState(false);
+  const learnedEdges = useLearnedModel("edge", advancedMounted);
   const [format, setFormat] = useState<AttachFormatId>("svg");
   const [running, setRunning] = useState<FullRun | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -617,6 +621,7 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
     return (
       `Traced on the device from ${sourceName} by Field Repository. ` +
       `${latest.shapeCount} paths, ${latest.nodeCount} nodes.` +
+      learnedEdgeProvenance(latest) +
       (edited !== null && edited.note.length > 0 ? ` ${edited.note}` : "")
     );
   }
@@ -1132,6 +1137,7 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
                   modifiedSet={modifiedSet}
                   onPatch={patchParams}
                   idPrefix={panelId}
+                  learnedEdges={learnedEdges}
                 />
               </div>
             ) : null}
@@ -1194,6 +1200,7 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
                       modifiedSet={modifiedSet}
                       onPatch={patchParams}
                       idPrefix={panelId}
+                      learnedEdges={learnedEdges}
                     />
 
                     {downloads}
@@ -1296,13 +1303,14 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
 
 type PatchFn = (patch: Parameters<typeof applyParamPatch>[1]) => void;
 
-function ControlGroups({
+export function ControlGroups({
   params,
   advanced,
   disabled,
   modifiedSet,
   onPatch,
-  idPrefix
+  idPrefix,
+  learnedEdges
 }: {
   params: TraceParams;
   advanced: boolean;
@@ -1310,6 +1318,7 @@ function ControlGroups({
   modifiedSet: ReadonlySet<string>;
   onPatch: PatchFn;
   idPrefix: string;
+  learnedEdges: LearnedModelState;
 }) {
   return (
     <div className="grid gap-4">
@@ -1332,6 +1341,7 @@ function ControlGroups({
                   modified={modifiedSet.has(spec.label)}
                   onPatch={onPatch}
                   idPrefix={idPrefix}
+                  learnedEdges={spec.key === "edge.engine" ? learnedEdges : null}
                 />
               ))}
               {sliders.map((spec) => (
@@ -1452,7 +1462,8 @@ function ChoiceRow({
   disabled,
   modified,
   onPatch,
-  idPrefix
+  idPrefix,
+  learnedEdges
 }: {
   spec: ChoiceSpec;
   params: TraceParams;
@@ -1460,9 +1471,14 @@ function ChoiceRow({
   modified: boolean;
   onPatch: PatchFn;
   idPrefix: string;
+  learnedEdges: LearnedModelState | null;
 }) {
   const id = `${idPrefix}-${spec.key}`;
-  const value = spec.read(params);
+  const value = learnedEdges ? edgeEngineValue(params, learnedEdges.offer, learnedEdges.ready) : spec.read(params);
+  const options = learnedEdges
+    ? edgeEngineOptions(spec.options, learnedEdges.offer, learnedEdges.ready)
+    : spec.options.map((option) => ({ value: option.value, label: option.label }));
+  const choose = (next: string) => onPatch(learnedEdges && next === LEARNED_EDGE_ENGINE ? learnedEdgePatch() : spec.patch(next));
   return (
     <div className={modified ? `${MODIFIED_RING} p-1` : "p-1"}>
       <label className="text-xs font-medium text-ink-900" htmlFor={id}>
@@ -1476,13 +1492,14 @@ function ChoiceRow({
         disabled={disabled}
         describedBy={`${id}-hint`}
         advanceOnSelect={false}
-        options={spec.options.map((option) => ({ value: option.value, label: option.label }))}
-        onChange={(next) => onPatch(spec.patch(next))}
+        options={options}
+        onChange={choose}
       />
       <p id={`${id}-hint`} className="mt-0.5 text-xs leading-4 text-ink-500">
         {spec.hint}
       </p>
       <InertNote reason={inactiveReason(spec.key, params)} />
+      {learnedEdges ? <LearnedModelDownload state={learnedEdges} disabled={disabled} /> : null}
     </div>
   );
 }
