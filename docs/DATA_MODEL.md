@@ -435,7 +435,7 @@ how `EntryComment` and `RecordRevision` address a record without one FK per tabl
   answers 409 "Delete its cleaned copy first." and the foreign key refuses as well. Deleting a
   cleaned copy is always allowed and never touches the original. Soft removal of an original
   leaves its copies and their link in place.
-- The data report exports `derivedFromId` as "Cleaned copy of" and excludes `derivation`.
+- The data report exports `derivedFromId` (the original's file name, "Derived from") and excludes `derivation`.
 - A cleaned copy downloads with the What `Cleaned-Photo` (`display_filename`).
 
 ---
