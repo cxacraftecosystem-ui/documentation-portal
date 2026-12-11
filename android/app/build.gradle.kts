@@ -181,6 +181,8 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-video:3.6.3")
 
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
+    implementation(":onnxruntime-android-reduced-1.32.0@aar")
     implementation("androidx.camera:camera-core:1.6.2")
     implementation("androidx.camera:camera-camera2:1.6.2")
     implementation("androidx.camera:camera-lifecycle:1.6.2")
