@@ -414,7 +414,24 @@ clients with the same labels, groups and ranges:
 | Web settings and stages, under `frontend` | `components/sketches/upload/traceParamTable.ts`, `traceStages.ts` | `components/trace/traceParamTable.ts`, `traceStages.ts`, `TracePanel.tsx` |
 | Android settings and stages, under the app's `ui` package | `designworkshop/DwSketchTraceParams.kt`, `DwSketchTraceStages.kt`, `DwTraceKotlinPresets.kt` | `trace/TraceEngineParams.kt`, `TraceStages.kt`, `TracePresets.kt`, `TraceEnginePresets.kt` |
 
-PAGE_STRAIGHTENING_PLACEHOLDER
+### Page straightening
+
+Straightening a photographed sheet is engine code in `com.offlinetracer.imaging`, so both Android apps
+run one copy:
+
+- `PageCornerGuess.guess(PageGrey)` finds the sheet's four corners on a small preview, or returns
+  nothing when the bright region doesn't fill its quad, is too small, lacks edge support or contrast.
+- `PageRectify` orders the corners, solves the homography, warps the plane to the sheet's size
+  (`rectifyPlane`) and, for designer-portal's plate, binarises it with Sauvola (`makePlate`, which
+  answers `Done`, `NotASheet` or `Collinear`).
+
+The engine holds no user-facing wording. designer-portal's sketch rectify field keeps its own types and
+sentences: `DwSketchRectify` and `dwGuessSheetCorners` convert to the engine's types and delegate, with
+behaviour unchanged (the engine tests repeat the app tests' numbers). documentation-portal's Android
+trace crop panel offers "Straighten the page": the engine guesses the corners on the preview, the
+straightened page replaces the photograph for the crop and the trace, "Undo straightening" returns to
+the original, and the trace notes record the straightened size. The pipeline's own `perspective` stage
+is separate and unchanged.
 
 ## Manifest
 
