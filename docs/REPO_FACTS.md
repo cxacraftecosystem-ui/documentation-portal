@@ -134,8 +134,8 @@ no key is skipped wherever it sits.
 |---|---|---|---|
 | Backend unit (`backend/tests/`) | 294 | 3341 `def test_` | `python -m pytest -q` from `backend/` |
 | Web end-to-end (`frontend/e2e/`) | 202 | 1990 `test(` | Playwright, `frontend/playwright.config.ts` |
-| Android unit (`android/app/src/test/`) | 250 | 1872 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
-| Android instrumented | 74 | 327 `@Test` | not run in CI |
+| Android unit (`android/app/src/test/`) | 251 | 1880 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
+| Android instrumented | 75 | 334 `@Test` | not run in CI |
 
 The backend case count is `def test_` occurrences; pytest reports a larger number because
 parametrised cases expand. Neither the backend suite nor the e2e suite is a CI gate today — see
@@ -149,7 +149,7 @@ parametrised cases expand. Neither the backend suite nor the e2e suite is a CI g
 | `frontend/app` | 95 | 17,352 | 95 | 17,352 |
 | `frontend/components` | 373 | 74,675 | 373 | 74,675 |
 | `frontend/lib` | 239 | 47,659 | 239 | 47,659 |
-| `android/app/src/main/java` | 358 | 110,523 | 358 | 110,523 |
+| `android/app/src/main/java` | 360 | 111,024 | 360 | 111,024 |
 
 Two columns because the two numbers get quoted interchangeably and disagree by however much work is
 uncommitted. **Tracked** is `git ls-files`, which is the figure to use in a write-up — it is
