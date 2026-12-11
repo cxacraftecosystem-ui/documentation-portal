@@ -86,7 +86,8 @@ fun MediaViewerDialog(
     onSave: (() -> Unit)? = null,
     offlinePreview: Any? = null,
     onDismiss: () -> Unit,
-    expand: AudioExpand? = null
+    expand: AudioExpand? = null,
+    onClean: (() -> Unit)? = null
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
@@ -115,6 +116,9 @@ fun MediaViewerDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (onClean != null && mediaType.equals("IMAGE", ignoreCase = true)) {
+                    MediaActionButton(action = MediaAction.CLEAN, onClick = onClean)
+                }
                 if (onSave != null) {
                     MediaActionButton(action = MediaAction.DOWNLOAD, onClick = onSave)
                 }
