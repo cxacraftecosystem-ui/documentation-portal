@@ -2,6 +2,8 @@ package com.fieldrepository.app.ui.trace
 
 import android.app.ActivityManager
 import android.content.Context
+import com.offlinetracer.pipeline.Resources
+import com.offlinetracer.pipeline.ResourceSpec
 import com.offlinetracer.export.ExportFormat
 import com.offlinetracer.export.ExportOptions
 import com.offlinetracer.export.SvgExport
@@ -34,28 +36,13 @@ const val TRACE_SVG_WRITER: String = "core-export/SvgExport#export"
 val TRACE_ENGINE_STAGES: List<TraceStage> =
     Stages.ALL.map { TraceStage(id = it.id, label = it.label) }
 
-val TRACE_ENGINE_BPP: Map<EdgeEngine, Int> = linkedMapOf(
-    EdgeEngine.CANNY to 152,
-    EdgeEngine.ADAPTIVE to 51,
-    EdgeEngine.LOG to 42,
-    EdgeEngine.FDOG to 40,
-    EdgeEngine.XDOG to 152,
-    EdgeEngine.MODEL to 152,
-)
-
-const val TRACE_ENGINE_INPUT_BPP: Int = 8
-
-const val TRACE_ENGINE_RESULT_BYTES: Long = 24L * 1024L * 1024L
-
-const val TRACE_ENGINE_HEAP_RESERVE_BYTES: Long = 32L * 1024L * 1024L
-
 fun traceHeapBytes(runtime: Runtime = Runtime.getRuntime()): Long =
     runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())
 
-fun tracePeakBytes(sourcePixels: Long, workingPixels: Long, engine: EdgeEngine): Long {
-    val perPixel = TRACE_ENGINE_BPP[engine] ?: TRACE_ENGINE_BPP.values.max()
-    return sourcePixels * TRACE_ENGINE_INPUT_BPP + workingPixels * perPixel + TRACE_ENGINE_RESULT_BYTES
-}
+fun tracePeakBytes(sourcePixels: Long, workingPixels: Long, engine: EdgeEngine): Long =
+    sourcePixels * ResourceSpec.ANDROID_BITMAP_BYTES_PER_PIXEL +
+        Resources.predictPeakBytes(engine.name, sourcePixels, workingPixels) +
+        ResourceSpec.ANDROID_RESULT_BYTES
 
 fun traceWorkingPixels(width: Int, height: Int, params: TraceParams): Long {
     val (w, h) = traceWorkingSize(width, height, params.preprocess.workingLongEdge)
@@ -67,16 +54,10 @@ fun traceMemoryRefusal(
     workingPixels: Long,
     engine: EdgeEngine,
     heapBytes: Long,
-): String? {
-    val peak = tracePeakBytes(sourcePixels, workingPixels, engine)
-    if (peak + TRACE_ENGINE_HEAP_RESERVE_BYTES <= heapBytes) return null
-    val need = traceMegabytes(peak)
-    val have = traceMegabytes(heapBytes - TRACE_ENGINE_HEAP_RESERVE_BYTES)
-    return "Needs about $need MB; about $have MB free. Lower the resolution, choose another edge engine, or close other apps."
-}
-
-private fun traceMegabytes(bytes: Long): Long =
-    if (bytes <= 0L) 0L else Math.round(bytes / (1024.0 * 1024.0))
+): String? = Resources.memoryRefusal(
+    tracePeakBytes(sourcePixels, workingPixels, engine),
+    heapBytes - ResourceSpec.ANDROID_RESERVE_BYTES,
+)
 
 fun traceImageOf(rgba: ByteArray, width: Int, height: Int): RgbaImage {
     if (width < 1 || height < 1) {
@@ -360,7 +341,7 @@ const val TRACE_NO_SUGGESTION_NOTE: String =
         "suggests no style. See TraceRuntime.kt for the three alternatives and why each is " +
         "worse than an empty field."
 
-private class TraceRefusal(message: String) : Exception(message)
+internal class TraceRefusal(message: String) : Exception(message)
 
 class TraceEngineRuntimeImpl internal constructor(
     override val availability: TraceAvailability,

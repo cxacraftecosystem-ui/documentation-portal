@@ -1,5 +1,6 @@
 package com.fieldrepository.app.ui.trace
 
+import com.offlinetracer.pipeline.Resources
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -34,6 +35,7 @@ internal suspend fun traceDecodeForTrace(context: Context, uri: Uri): Bitmap =
         if (storedWidth < 1 || storedHeight < 1) {
             throw TraceHostFailure(TraceFailureKind.IMAGE_EMPTY, "${storedWidth}x$storedHeight")
         }
+        Resources.decodeRefusal(storedWidth, storedHeight)?.let { throw TraceRefusal(it) }
 
         val (targetWidth, targetHeight) = traceWorkingSize(storedWidth, storedHeight)
         var sample = 1

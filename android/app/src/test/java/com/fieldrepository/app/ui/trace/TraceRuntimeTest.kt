@@ -1,5 +1,7 @@
 package com.fieldrepository.app.ui.trace
 
+import com.offlinetracer.pipeline.Resources
+import com.offlinetracer.pipeline.ResourceSpec
 import com.offlinetracer.imaging.RgbaImage
 import com.offlinetracer.pipeline.EdgeEngine
 import com.offlinetracer.pipeline.Pipeline
@@ -22,37 +24,22 @@ import org.junit.Test
 class TraceRuntimeTest {
 
     @Test
-    fun theHeadersOwnMemoryFiguresAreTheArithmeticsOwn() {
+    fun aTraceCostsTheBitmapTheFittedEngineModelAndTheResult() {
         val pixels = 1600L * 1200L
-        val mb = { bytes: Long -> Math.round(bytes / (1024.0 * 1024.0)) }
-        assertEquals(112L, mb(tracePeakBytes(pixels, pixels, EdgeEngine.FDOG)))
-        assertEquals(317L, mb(tracePeakBytes(pixels, pixels, EdgeEngine.CANNY)))
-    }
-
-    @Test
-    fun theUnmeasuredEnginesArePessimistic() {
-        val worst = TRACE_ENGINE_BPP.values.max()
-        assertEquals(worst, TRACE_ENGINE_BPP[EdgeEngine.XDOG])
-        assertEquals(worst, TRACE_ENGINE_BPP[EdgeEngine.MODEL])
-        assertEquals(worst, TRACE_ENGINE_BPP[EdgeEngine.CANNY])
-        assertTrue("Flow is the cheapest per pixel and the slowest per second", TRACE_ENGINE_BPP[EdgeEngine.FDOG]!! < worst)
-    }
-
-    @Test
-    fun everyEdgeEngineHasACostFigure() {
-        EdgeEngine.entries.forEach {
-            assertNotNull("$it has no bytes-per-pixel figure", TRACE_ENGINE_BPP[it])
+        for (engine in EdgeEngine.values()) {
+            assertEquals(
+                pixels * ResourceSpec.ANDROID_BITMAP_BYTES_PER_PIXEL +
+                    Resources.predictPeakBytes(engine.name, pixels, pixels) + ResourceSpec.ANDROID_RESULT_BYTES,
+                tracePeakBytes(pixels, pixels, engine),
+            )
         }
     }
 
     @Test
     fun theWorkingSizeIsWhatDominatesTheEstimate() {
-        val source = 4096L * 3072L
+        val source = 4000L * 3000L
         val working = 1024L * 768L
-        assertTrue(
-            tracePeakBytes(source, working, EdgeEngine.CANNY) <
-                tracePeakBytes(source, source, EdgeEngine.CANNY),
-        )
+        assertTrue(tracePeakBytes(source, working, EdgeEngine.CANNY) < tracePeakBytes(source, source, EdgeEngine.CANNY))
     }
 
     @Test
@@ -68,39 +55,28 @@ class TraceRuntimeTest {
     }
 
     @Test
-    fun aRefusalNamesBothNumbersAndTheTwoControlsThatChangeThem() {
+    fun aRefusalNamesBothNumbersInTheSharedWording() {
         val pixels = 1600L * 1200L
-        assertNull(
-            "A trace with room to spare must not be refused",
-            traceMemoryRefusal(pixels, pixels, EdgeEngine.FDOG, heapBytes = 512L * 1024L * 1024L),
+        assertNull(traceMemoryRefusal(pixels, pixels, EdgeEngine.CANNY, 1024L * 1024L * 1024L))
+        val need = Resources.megabytes(tracePeakBytes(pixels, pixels, EdgeEngine.CANNY))
+        assertEquals(
+            ResourceSpec.REFUSAL.replace("{need}", "$need").replace("{have}", "96"),
+            traceMemoryRefusal(pixels, pixels, EdgeEngine.CANNY, 128L * 1024L * 1024L),
         )
-        val refusal = traceMemoryRefusal(pixels, pixels, EdgeEngine.CANNY, heapBytes = 128L * 1024L * 1024L)
-        assertNotNull(refusal)
-        assertTrue("The sentence must carry what it needs", refusal!!.contains("317 MB"))
-        assertTrue("…and what is available", refusal.contains("96 MB"))
-        assertTrue("The resolution multiplies the working pixels", refusal.contains("resolution"))
-        assertTrue("The engine multiplies the bytes each of them costs", refusal.contains("edge engine"))
     }
 
     @Test
     fun theReserveIsHeldBackForTheRestOfTheApp() {
-        val pixels = 100L * 100L
+        val pixels = 1600L * 1200L
         val exact = tracePeakBytes(pixels, pixels, EdgeEngine.FDOG)
-        assertNotNull(
-            "A trace that fits with nothing left over must still be refused",
-            traceMemoryRefusal(pixels, pixels, EdgeEngine.FDOG, heapBytes = exact),
-        )
-        assertNull(
-            traceMemoryRefusal(
-                pixels, pixels, EdgeEngine.FDOG,
-                heapBytes = exact + TRACE_ENGINE_HEAP_RESERVE_BYTES,
-            ),
-        )
+        assertNotNull(traceMemoryRefusal(pixels, pixels, EdgeEngine.FDOG, exact))
+        assertNull(traceMemoryRefusal(pixels, pixels, EdgeEngine.FDOG, exact + ResourceSpec.ANDROID_RESERVE_BYTES))
     }
 
     @Test
     fun aNegativeHeadroomReadsAsZeroRatherThanAsANegativeNumber() {
-        val refusal = traceMemoryRefusal(1L, 1L, EdgeEngine.CANNY, heapBytes = 0L)
+        val refusal = traceMemoryRefusal(1600L * 1200L, 1600L * 1200L, EdgeEngine.CANNY, 0L)
+        assertNotNull(refusal)
         assertTrue(refusal!!.contains("about 0 MB"))
     }
 
