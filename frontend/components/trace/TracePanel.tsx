@@ -235,7 +235,7 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
           reason:
             error instanceof Error && error.message
               ? error.message
-              : "Tracing engine didn’t load. Reload the page."
+              : "The tracing engine could not be loaded. Check your connection and reload the page."
         });
       }
     })();

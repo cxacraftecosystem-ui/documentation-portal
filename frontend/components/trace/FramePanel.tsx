@@ -594,7 +594,7 @@ export function FramePanel({ pixels, disabled, onEdited }: FramePanelProps) {
           >
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
             <span>
-              Too large to sharpen ({(cropped / 1_000_000).toFixed(1)} of {(SHARPEN_MAX_PIXELS / 1_000_000).toFixed(1)} MP max). Crop smaller, or use “Sharpen amount” instead.
+              Too large to sharpen here ({(cropped / 1_000_000).toFixed(1)} of {(SHARPEN_MAX_PIXELS / 1_000_000).toFixed(1)} MP max). Crop smaller, or use “Sharpen amount” instead.
             </span>
           </p>
         ) : null}

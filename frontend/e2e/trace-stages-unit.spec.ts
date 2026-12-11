@@ -17,7 +17,7 @@ test.describe("the stage table is the engine's, transcribed", () => {
     expect(TRACE_STAGES.map((stage) => stage.id)).toEqual(stageIds());
   });
 
-  test("there are twelve of them, counted from the table rather than remembered", () => {
+  test("there are nineteen of them, counted from the table rather than remembered", () => {
     expect(TRACE_STAGE_COUNT).toBe(TRACE_STAGES.length);
     expect(TRACE_STAGE_COUNT).toBe(stageIds().length);
   });
@@ -30,9 +30,9 @@ test.describe("the stage table is the engine's, transcribed", () => {
   });
 
   test("traceStageIndex answers -1 for an id this build has never heard of", () => {
-    expect(traceStageIndex("prepare")).toBe(0);
-    expect(traceStageIndex("document")).toBe(TRACE_STAGE_COUNT - 1);
-    expect(traceStageIndex("a-thirteenth-stage")).toBe(-1);
+    expect(traceStageIndex("orient")).toBe(0);
+    expect(traceStageIndex("assemble")).toBe(TRACE_STAGE_COUNT - 1);
+    expect(traceStageIndex("a-twentieth-stage")).toBe(-1);
   });
 });
 
@@ -44,60 +44,60 @@ test.describe("the sentence beside the spinner", () => {
   });
 
   test("it counts stages rather than quoting a percentage", () => {
-    expect(traceProgressSentence("edge", "Detecting edges")).toBe("Detecting edges. Stage 7 of 12.");
-    expect(traceProgressSentence("prepare", "Preparing image")).toContain("Stage 1 of 12");
+    expect(traceProgressSentence("edge", "Detecting edges")).toBe("Detecting edges. Stage 9 of 19.");
+    expect(traceProgressSentence("orient", "Reading orientation")).toContain("Stage 1 of 19");
   });
 
   test("an unknown stage is described by its label alone rather than by a wrong number", () => {
-    expect(traceProgressSentence("thirteenth", "Doing something new")).toBe("Doing something new");
+    expect(traceProgressSentence("twentieth", "Doing something new")).toBe("Doing something new");
   });
 });
 
 test.describe("the weights, and what they are before a machine has measured any", () => {
   test("UNWEIGHTED is the engine's own even spacing and admits it", () => {
     expect(UNWEIGHTED.measured).toBe(false);
-    expect(UNWEIGHTED.startFractions.prepare).toBe(0);
-    expect(UNWEIGHTED.startFractions.edge).toBeCloseTo(6 / 12, 10);
-    expect(UNWEIGHTED.startFractions.document).toBeCloseTo(11 / 12, 10);
+    expect(UNWEIGHTED.startFractions.orient).toBe(0);
+    expect(UNWEIGHTED.startFractions.edge).toBeCloseTo(8 / 19, 10);
+    expect(UNWEIGHTED.startFractions.assemble).toBeCloseTo(18 / 19, 10);
     expect(Math.max(...Object.values(UNWEIGHTED.startFractions))).toBeLessThan(1);
   });
 
   test("a completed run's timings become boundaries that sum to the run", () => {
     const weights = progressWeights([
-      { id: "prepare", millis: 10 },
+      { id: "orient", millis: 10 },
       { id: "edge", millis: 70 },
-      { id: "document", millis: 20 }
+      { id: "assemble", millis: 20 }
     ]);
     expect(weights.measured).toBe(true);
-    expect(weights.startFractions.prepare).toBeCloseTo(0, 10);
+    expect(weights.startFractions.orient).toBeCloseTo(0, 10);
     expect(weights.startFractions.edge).toBeCloseTo(0.1, 10);
-    expect(weights.startFractions.document).toBeCloseTo(0.8, 10);
+    expect(weights.startFractions.assemble).toBeCloseTo(0.8, 10);
   });
 
   test("THE POINT: a dominant stage gets the width it actually takes", () => {
     const weights = progressWeights([
-      { id: "prepare", millis: 5 },
+      { id: "orient", millis: 5 },
       { id: "edge", millis: 900 },
-      { id: "vectorize", millis: 90 },
-      { id: "document", millis: 5 }
+      { id: "vectorise", millis: 90 },
+      { id: "assemble", millis: 5 }
     ]);
     const edgeStart = weights.startFractions.edge;
-    const vectorizeStart = weights.startFractions.vectorize;
-    expect(vectorizeStart - edgeStart).toBeGreaterThan(0.85);
-    expect(UNWEIGHTED.startFractions.vectorize - UNWEIGHTED.startFractions.edge).toBeCloseTo(4 / 12, 10);
+    const vectoriseStart = weights.startFractions.vectorise;
+    expect(vectoriseStart - edgeStart).toBeGreaterThan(0.85);
+    expect(UNWEIGHTED.startFractions.vectorise - UNWEIGHTED.startFractions.edge).toBeCloseTo(8 / 19, 10);
   });
 
   test("no timings, and timings that sum to nothing, both answer UNWEIGHTED rather than dividing by zero", () => {
     expect(progressWeights([])).toBe(UNWEIGHTED);
-    expect(progressWeights([{ id: "prepare", millis: 0 }, { id: "edge", millis: 0 }])).toBe(UNWEIGHTED);
-    expect(progressWeights([{ id: "prepare", millis: Number.NaN }])).toBe(UNWEIGHTED);
+    expect(progressWeights([{ id: "orient", millis: 0 }, { id: "edge", millis: 0 }])).toBe(UNWEIGHTED);
+    expect(progressWeights([{ id: "orient", millis: Number.NaN }])).toBe(UNWEIGHTED);
   });
 
   test("a negative or non-finite timing is clamped rather than poisoning the whole bar", () => {
     const weights = progressWeights([
-      { id: "prepare", millis: -50 },
+      { id: "orient", millis: -50 },
       { id: "edge", millis: 100 },
-      { id: "document", millis: Number.POSITIVE_INFINITY }
+      { id: "assemble", millis: Number.POSITIVE_INFINITY }
     ]);
     expect(weights.measured).toBe(true);
     for (const value of Object.values(weights.startFractions)) {
@@ -111,14 +111,14 @@ test.describe("the weights, and what they are before a machine has measured any"
 test.describe("fractionAt is what the bar is actually drawn from", () => {
   test("a stage the weights know wins over the fraction the engine sent", () => {
     const weights = progressWeights([
-      { id: "prepare", millis: 10 },
+      { id: "orient", millis: 10 },
       { id: "edge", millis: 90 }
     ]);
     expect(fractionAt(weights, "edge", 0.5)).toBeCloseTo(0.1, 10);
   });
 
   test("a stage the weights have never seen falls back to the engine's own fraction", () => {
-    expect(fractionAt(progressWeights([{ id: "prepare", millis: 10 }]), "edge", 0.5)).toBeCloseTo(0.5, 10);
+    expect(fractionAt(progressWeights([{ id: "orient", millis: 10 }]), "edge", 0.5)).toBeCloseTo(0.5, 10);
   });
 
   test("the answer is always a drawable 0..1, whatever arrives", () => {

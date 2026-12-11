@@ -324,9 +324,13 @@ function engineImportsIn(file: string): string[] {
   return found;
 }
 
-test("nothing reachable from TracePanel imports the engine at the top level — the count is zero", () => {
+const SETTINGS_SPEC = "@/lib/trace/engine/spec.generated";
+
+test("nothing reachable from TracePanel imports the engine at the top level, apart from the settings spec", () => {
   const closure = staticClosureFrom(join(TRACE_DIR, "TracePanel.tsx"));
-  const offenders = closure.flatMap(engineImportsIn);
+  const found = closure.flatMap(engineImportsIn);
+  expect(found, "the settings table no longer reads the generated spec").toContain(`traceParamTable.ts → ${SETTINGS_SPEC}`);
+  const offenders = found.filter((entry) => !entry.endsWith(`→ ${SETTINGS_SPEC}`));
   expect(offenders, "a module on the page's bundle imports the engine at the top level").toEqual([]);
 
   const names = closure.map((file) => file.split(/[\\/]/).pop());
@@ -334,6 +338,17 @@ test("nothing reachable from TracePanel imports the engine at the top level — 
     expect(names, `the import walk never reached ${expected}`).toContain(expected);
   }
   expect(names, "geometryToDocument is no longer behind a dynamic import").not.toContain("geometryToDocument.ts");
+});
+
+test("the settings spec the page bundles is plain data that imports nothing", () => {
+  const file = join(__dirname, "..", "lib", "trace", "engine", "spec.generated.ts");
+  const parsed = ts.createSourceFile(file, read(file), ts.ScriptTarget.ES2020, true);
+  const imports = parsed.statements.filter(
+    (statement) =>
+      ts.isImportDeclaration(statement) ||
+      (ts.isExportDeclaration(statement) && statement.moduleSpecifier !== undefined)
+  );
+  expect(imports.length, "spec.generated.ts pulls another module into the page bundle").toBe(0);
 });
 
 test("the two runtime doors are the only place the engine is named, and both are dynamic", () => {

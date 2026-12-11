@@ -346,8 +346,8 @@ test.describe("comparisonStatusFor answers all six absences separately", () => {
   });
 
   test("a trace running shows the ENGINE's own progress sentence when there is one", () => {
-    expect(comparisonStatusFor({ ...QUIET, tracing: true, progress: "Detecting edges. Stage 7 of 12." })).toBe(
-      "Detecting edges. Stage 7 of 12."
+    expect(comparisonStatusFor({ ...QUIET, tracing: true, progress: "Detecting edges. Stage 9 of 19." })).toBe(
+      "Detecting edges. Stage 9 of 19."
     );
     expect(comparisonStatusFor({ ...QUIET, tracing: true })).toBe("Tracing…");
   });
