@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { MediaLightbox, MediaPreviewTile, type PreviewMedia } from "@/components/media/MediaLightbox";
+import { CleanedCopyChips } from "@/components/media/CleanedCopyChips";
+import { MediaLightbox, MediaPreviewTile, loadMediaPreview, mediaPreview, type PreviewMedia } from "@/components/media/MediaLightbox";
 import { TranscriptBlock } from "@/components/media/TranscriptBlock";
 import { MediaRejectAction } from "@/components/review/MediaReview";
 import { ApiError, apiFetch, listResource } from "@/lib/api";
+import { withCopiesBesideOriginals } from "@/lib/cleanPhoto";
 import { formatDateTime } from "@/lib/format";
 import type { MediaFile } from "@/lib/types";
 import { useConfirm } from "@/components/dialogs";
@@ -94,20 +96,8 @@ export function ExistingMedia({
         {error ? <p className="mt-1 text-sm text-red-700">{error}</p> : null}
       </div>
       <div className="grid gap-3">
-        {items.map((media) => {
-          const preview: PreviewMedia = {
-            key: media.id,
-            id: media.id,
-            name: media.originalFilename,
-            mediaType: media.mediaType,
-            mimeType: media.mimeType,
-            sizeBytes: media.sizeBytes,
-            url: media.url,
-            caption: media.caption,
-            transcriptStatus: media.transcriptStatus,
-            transcriptText: media.transcriptText,
-            transcriptError: media.transcriptError
-          };
+        {withCopiesBesideOriginals(items).map((media) => {
+          const preview = mediaPreview(media);
           return (
             <div key={media.id} className="grid gap-2 rounded-md border border-line-200 bg-field-50 p-2 sm:grid-cols-[200px_1fr] sm:items-start">
               <MediaPreviewTile
@@ -123,6 +113,11 @@ export function ExistingMedia({
                 <div className="text-xs text-ink-muted">
                   Uploaded by {media.uploadedBy?.name ?? "Unknown"} · {formatDateTime(media.createdAt)}
                 </div>
+                <CleanedCopyChips
+                  media={media}
+                  className="mt-1"
+                  onOpen={(id) => void loadMediaPreview(id, items).then((next) => next && setActive(next))}
+                />
                 <TranscriptBlock media={media} readOnly={readOnly} />
                 {readOnly ? <MediaRejectAction mediaId={media.id} label={media.caption || media.originalFilename} /> : null}
               </div>
@@ -130,7 +125,7 @@ export function ExistingMedia({
           );
         })}
       </div>
-      {active ? <MediaLightbox item={active} onClose={() => setActive(null)} /> : null}
+      {active ? <MediaLightbox item={active} onClose={() => setActive(null)} onMediaChanged={() => void refresh()} /> : null}
     </section>
   );
 }
