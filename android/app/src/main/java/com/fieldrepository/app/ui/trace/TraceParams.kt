@@ -340,7 +340,29 @@ fun traceChangedBehindDisclosure(before: TraceValues, after: TraceValues): List<
         visible = setOf(TraceTier.PRIMARY, TraceTier.EXPORT),
     )
 
+private val TRACE_COLOUR_UNUSED = setOf(
+    "output.strokeWidth",
+    "output.modulateWidth",
+    "output.widthScale",
+    "output.minPathLength",
+    "output.fillClosed",
+)
+
+fun traceColourInactiveReason(key: String, values: TraceValues): String? {
+    val mode = values.choice("output.vectorMode")
+    val colour = mode == "COLOUR_REGIONS"
+    if (key == "output.colourCount") return if (mode == null || colour) null else "Only colour regions use this."
+    if (!colour) return null
+    return if (key.startsWith("edge.") || key.startsWith("cleanup.") || key in TRACE_COLOUR_UNUSED) {
+        "Not used by colour regions."
+    } else {
+        null
+    }
+}
+
 fun traceInactiveReason(control: TraceControl, values: TraceValues): String? {
+    val colourReason = traceColourInactiveReason(control.key, values)
+    if (colourReason != null || control.key == "output.colourCount") return colourReason
     val engine = values.choice("edge.engine")
     val outline = values.choice("output.vectorMode") == "OUTLINE"
     return when (control.key) {
