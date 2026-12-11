@@ -155,8 +155,9 @@ class TraceParamsTest {
     }
 
     @Test
-    fun sixControlsLeadAndStrokeWidthIsNotOneOfThem() {
-        assertEquals(6, TRACE_PRIMARY_KEYS.size)
+    fun sevenControlsLeadAndStrokeWidthIsNotOneOfThem() {
+        assertEquals(7, TRACE_PRIMARY_KEYS.size)
+        assertTrue("output.colourCount" in TRACE_PRIMARY_KEYS)
         assertTrue("Stroke width is applied after every decision has been made", "output.strokeWidth" !in TRACE_PRIMARY_KEYS)
         assertTrue("preprocess.workingLongEdge" in TRACE_PRIMARY_KEYS)
         assertTrue("edge.sensitivity" in TRACE_PRIMARY_KEYS)
@@ -333,6 +334,27 @@ class TraceParamsTest {
         assertNotNull(
             traceInactiveReason(prune, traceValuesOf("""{"cleanup":{"skeletonize":false}}""")),
         )
+    }
+
+    @Test
+    fun colourRegionsBarTheLineSettingsAndOnlyThemReadTheColourCount() {
+        val count = TRACE_CONTROLS.first { it.key == "output.colourCount" }
+        val sensitivity = TRACE_CONTROLS.first { it.key == "edge.sensitivity" }
+        val minBlob = TRACE_CONTROLS.first { it.key == "cleanup.minBlobArea" }
+        val stroke = TRACE_CONTROLS.first { it.key == "output.strokeWidth" }
+        val simplify = TRACE_CONTROLS.first { it.key == "output.simplify" }
+        val lines = traceValuesOf("""{"output":{"vectorMode":"CENTERLINE"}}""")
+        val colour = traceValuesOf("""{"output":{"vectorMode":"COLOUR_REGIONS"}}""")
+        assertEquals("Only colour regions use this.", traceInactiveReason(count, lines))
+        assertNull(traceInactiveReason(count, colour))
+        assertEquals("Not used by colour regions.", traceInactiveReason(sensitivity, colour))
+        assertEquals("Not used by colour regions.", traceInactiveReason(minBlob, colour))
+        assertEquals("Not used by colour regions.", traceInactiveReason(stroke, colour))
+        assertNull(traceInactiveReason(simplify, colour))
+        val empty = traceValuesOf("{}")
+        TRACE_CONTROLS.forEach { control ->
+            assertNull("${control.key} claimed to be inactive on an empty tree", traceInactiveReason(control, empty))
+        }
     }
 
     @Test

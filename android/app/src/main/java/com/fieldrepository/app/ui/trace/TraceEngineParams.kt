@@ -3,6 +3,7 @@ package com.fieldrepository.app.ui.trace
 import com.offlinetracer.pipeline.AutoMode
 import com.offlinetracer.pipeline.AutoParams
 import com.offlinetracer.pipeline.CleanupParams
+import com.offlinetracer.pipeline.ColourCount
 import com.offlinetracer.pipeline.DenoiseMode
 import com.offlinetracer.pipeline.LightingMode
 import com.offlinetracer.pipeline.EdgeEngine
@@ -179,6 +180,12 @@ private fun traceOutputOf(base: OutputParams, p: TraceLeaves) = OutputParams(
         base.vectorMode,
         VectorModeParam.CENTERLINE,
         VectorModeParam.entries,
+    ),
+    colourCount = p.pick(
+        "output.colourCount",
+        base.colourCount,
+        ColourCount.AUTO,
+        ColourCount.entries,
     ),
     simplify = p.num("output.simplify", base.simplify),
     fitError = p.num("output.fitError", base.fitError),

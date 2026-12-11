@@ -300,6 +300,17 @@ test.describe("inactiveReason, whose every arm was read off engine/pipeline.ts",
     expect(inactiveReason("cleanup.skeletonize", outline)).toContain("Outline mode");
   });
 
+  test("colour regions bar the line settings, and only colour regions read the colour count", () => {
+    const colour = choose(defaults, "output.vectorMode", "COLOUR_REGIONS");
+    expect(inactiveReason("output.colourCount", defaults)).toBe("Only colour regions use this.");
+    expect(inactiveReason("output.colourCount", colour)).toBeNull();
+    expect(inactiveReason("edge.sensitivity", colour)).toBe("Not used by colour regions.");
+    expect(inactiveReason("cleanup.minBlobArea", colour)).toBe("Not used by colour regions.");
+    expect(inactiveReason("output.strokeWidth", colour)).toBe("Not used by colour regions.");
+    expect(inactiveReason("output.simplify", colour)).toBeNull();
+    expect(ESSENTIAL_KEYS).toContain("output.colourCount");
+  });
+
   test("the two flag-gated sliders answer to their own flags", () => {
     const noBridge = applyParamPatch(defaults, { cleanup: { bridgeGaps: false } }, sanitizeTraceParams);
     expect(inactiveReason("cleanup.maxGap", noBridge)).toContain("Bridge stroke ends");
