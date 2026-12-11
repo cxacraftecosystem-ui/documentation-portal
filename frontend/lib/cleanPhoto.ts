@@ -12,6 +12,7 @@ export const EVEN_OUT_LIGHTING_LABEL = "Even out lighting";
 export const CLEANING_LABEL = "Cleaning…";
 export const CLEANED_COPY_QUEUED = "Saved on this device. It uploads when you reconnect.";
 export const CLEANED_COPY_SAVED = "Cleaned copy saved.";
+export const CLEAN_PHOTO_UNAVAILABLE = "Couldn’t start the photo cleaner. Check your connection and try again.";
 
 export type CleanableMedia = {
   id?: string | null;

@@ -35,7 +35,9 @@ const REPORT: CleanPhotoEngineReport = {
   height: 3024
 };
 
-test("the engine seam answers once, with either no engine or a callable one and its lighting flag", async () => {
+test("the engine seam is one lazy door to the client, memoised, with a callable engine and its lighting flag", async () => {
+  const seam = readFileSync(join(FRONTEND, "lib", "cleanPhotoEngine.ts"), "utf8");
+  expect(seam).toContain('await import("@/lib/trace/cleanPhotoClient")');
   const engine = await loadCleanPhoto();
   if (engine !== null) {
     expect(typeof engine.cleanPhotoFile).toBe("function");
@@ -55,9 +57,10 @@ test("the engine seam answers once, with either no engine or a callable one and 
   expect(isCleanCancelled("TraceCancelledError")).toBe(false);
 });
 
-test("the viewer offers Clean photo only with an engine, and Even out lighting only when the engine applies it", () => {
+test("the viewer offers Clean photo on every cleanable image, and Even out lighting only when the engine applies it", () => {
   const lightbox = readFileSync(join(FRONTEND, "components", "media", "MediaLightbox.tsx"), "utf8");
-  expect(lightbox).toContain("const showClean = cleanable && engine !== null && !cleaning;");
+  expect(lightbox).toContain("const showClean = cleanable && !cleaning;");
+  expect(lightbox).toContain("const ready = engine ?? (await ensure());");
   const panel = readFileSync(join(FRONTEND, "components", "media", "CleanPhotoPanel.tsx"), "utf8");
   expect(panel).toContain("{engine.evenLighting ? (");
   expect(panel).toContain("const evenOut = engine.evenLighting && evenLighting;");

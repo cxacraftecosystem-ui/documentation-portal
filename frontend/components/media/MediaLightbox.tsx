@@ -2,7 +2,7 @@
 
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Download, ExternalLink, FileText, Headphones, Image as ImageIcon, ImageOff, Loader2, Maximize2, Sparkles, Video, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useMediaUrl } from "@/components/hooks/useMediaUrl";
 import { Markdown } from "@/components/Markdown";
@@ -14,7 +14,7 @@ import { CleanPhotoPanel, type CleanSaved } from "@/components/media/CleanPhotoP
 import { AudioPlayer } from "@/components/ui/AudioPlayer";
 import { bytes } from "@/lib/format";
 import { apiFetch } from "@/lib/api";
-import { CLEANED_COPY_QUEUED, CLEANED_COPY_SAVED, CLEAN_PHOTO_LABEL, canCleanPhoto } from "@/lib/cleanPhoto";
+import { CLEANED_COPY_QUEUED, CLEANED_COPY_SAVED, CLEAN_PHOTO_LABEL, CLEAN_PHOTO_UNAVAILABLE, canCleanPhoto } from "@/lib/cleanPhoto";
 import { loadCleanPhoto, type CleanPhotoEngine } from "@/lib/cleanPhotoEngine";
 import { downloadUploadedMedia } from "@/lib/localMediaDownload";
 import type { MediaFile, MediaType } from "@/lib/types";
@@ -72,7 +72,7 @@ export async function loadMediaPreview(id: string, known: readonly MediaFile[] =
   }
 }
 
-function useCleanPhotoEngine(wanted: boolean): CleanPhotoEngine | null {
+function useCleanPhotoEngine(wanted: boolean): { engine: CleanPhotoEngine | null; ensure: () => Promise<CleanPhotoEngine | null> } {
   const [engine, setEngine] = useState<CleanPhotoEngine | null>(null);
   useEffect(() => {
     if (!wanted) return;
@@ -84,7 +84,12 @@ function useCleanPhotoEngine(wanted: boolean): CleanPhotoEngine | null {
       cancelled = true;
     };
   }, [wanted]);
-  return engine;
+  const ensure = useCallback(async () => {
+    const loaded = await loadCleanPhoto();
+    if (loaded !== null) setEngine(loaded);
+    return loaded;
+  }, []);
+  return { engine, ensure };
 }
 
 export function resolvePreviewKind(item: Pick<PreviewMedia, "mediaType" | "mimeType" | "name">): MediaType {
@@ -274,8 +279,18 @@ export function MediaLightbox({
   const downOnBackdrop = useRef(false);
   const kind = resolvePreviewKind(item);
   const cleanable = canCleanPhoto(item) && !loadFailed;
-  const engine = useCleanPhotoEngine(cleanable);
-  const showClean = cleanable && engine !== null && !cleaning;
+  const { engine, ensure } = useCleanPhotoEngine(cleanable);
+  const showClean = cleanable && !cleaning;
+
+  async function startClean() {
+    setNotice(null);
+    const ready = engine ?? (await ensure());
+    if (ready === null) {
+      setNotice(CLEAN_PHOTO_UNAVAILABLE);
+      return;
+    }
+    setCleaning(true);
+  }
 
   async function openRelated(id: string) {
     const next = await loadMediaPreview(id);
@@ -329,10 +344,7 @@ export function MediaLightbox({
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {showClean ? (
-              <button type="button" className="field-button-secondary" onClick={() => {
-                setNotice(null);
-                setCleaning(true);
-              }}>
+              <button type="button" className="field-button-secondary" onClick={() => void startClean()}>
                 <Sparkles className="h-4 w-4" aria-hidden />
                 {CLEAN_PHOTO_LABEL}
               </button>

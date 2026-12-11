@@ -1,14 +1,22 @@
 export interface CleanPhotoEngineOptions {
-  readonly mode?: string;
   readonly strength?: number;
   readonly deblock?: boolean;
   readonly evenLighting?: boolean;
 }
 
+export interface CleanPhotoEngineParams {
+  readonly mode: string;
+  readonly strength: number;
+  readonly deblock: boolean;
+  readonly evenLighting: boolean;
+  readonly appliedMode: string;
+  readonly effectiveSigma: number;
+}
+
 export interface CleanPhotoEngineReport {
   readonly method: "CLEAN_PHOTO";
   readonly engineVersion: string;
-  readonly params: Readonly<Record<string, unknown>>;
+  readonly params: CleanPhotoEngineParams;
   readonly sigmaY_before: number;
   readonly sigmaY_after: number;
   readonly sigmaCb: number;
@@ -36,8 +44,9 @@ export interface CleanPhotoEngine {
 
 let enginePromise: Promise<CleanPhotoEngine | null> | null = null;
 
-async function importCleanPhotoEngine(): Promise<CleanPhotoEngine | null> {
-  return null;
+async function importCleanPhotoEngine(): Promise<CleanPhotoEngine> {
+  const client = await import("@/lib/trace/cleanPhotoClient");
+  return { cleanPhotoFile: client.cleanPhotoFile, evenLighting: false };
 }
 
 export function loadCleanPhoto(): Promise<CleanPhotoEngine | null> {
