@@ -160,11 +160,15 @@ class ImageModelsTest {
     }
 
     @Test
-    fun theDenoiserNeedsArm64AndBothNeedRoom() {
+    fun bothNeedArm64AndRoom() {
         val big = measured(ramMib = 12_000)
         assertEquals(ModelTierRefusal.ABI_NOT_BUILT_FOR, imageModelRefusal(IMAGE_MODEL_NAFNET, big.copy(abis = listOf("armeabi-v7a"))))
         assertEquals(ModelTierRefusal.ABI_UNMEASURED, imageModelRefusal(IMAGE_MODEL_NAFNET, big.copy(abis = emptyList())))
-        assertNull(imageModelRefusal(IMAGE_MODEL_TEED, big.copy(abis = listOf("armeabi-v7a"))))
+        assertEquals("arm64-v8a", IMAGE_MODEL_RUNTIME_ABI)
+        assertEquals(ModelTierRefusal.ABI_NOT_BUILT_FOR, imageModelRefusal(IMAGE_MODEL_TEED, big.copy(abis = listOf("armeabi-v7a", "armeabi"))))
+        assertEquals(ModelTierRefusal.ABI_NOT_BUILT_FOR, imageModelRefusal(IMAGE_MODEL_TEED, big.copy(abis = listOf("x86_64", "x86"))))
+        assertEquals(ModelTierRefusal.ABI_UNMEASURED, imageModelRefusal(IMAGE_MODEL_TEED, big.copy(abis = emptyList())))
+        assertNull(imageModelRefusal(IMAGE_MODEL_TEED, big.copy(abis = listOf("arm64-v8a"))))
         assertEquals(ModelTierRefusal.FREE_STORAGE_UNMEASURED, imageModelRefusal(IMAGE_MODEL_TEED, big.copy(freeStorageBytes = null)))
         val tight = MODEL_FREE_STORAGE_MARGIN_BYTES + IMAGE_MODEL_NAFNET.file.bytes - 1L
         assertEquals(ModelTierRefusal.NOT_ENOUGH_FREE_STORAGE, imageModelRefusal(IMAGE_MODEL_NAFNET, big.copy(freeStorageBytes = tight)))

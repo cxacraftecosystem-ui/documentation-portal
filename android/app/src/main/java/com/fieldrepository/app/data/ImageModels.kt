@@ -61,6 +61,8 @@ fun measureDevice(context: Context): DeviceMeasurement {
 fun deviceClassAtLeast(actual: DeviceClass, minimum: DeviceClass): Boolean =
     actual != DeviceClass.UNMEASURED && actual.ordinal >= minimum.ordinal
 
+const val IMAGE_MODEL_RUNTIME_ABI: String = "arm64-v8a"
+
 enum class ImageModelRole(val wire: String) {
     EDGE("edge"),
 
@@ -134,9 +136,10 @@ fun imageModelRefusal(
     val deviceClass = deviceClass(measurement)
     if (deviceClass == DeviceClass.UNMEASURED) return ModelTierRefusal.FREE_RAM_UNMEASURED
     if (!deviceClassAtLeast(deviceClass, model.minDeviceClass)) return ModelTierRefusal.DEVICE_TOO_SMALL
-    if (model.requiredAbis.isNotEmpty()) {
-        if (measurement.abis.isEmpty()) return ModelTierRefusal.ABI_UNMEASURED
-        if (model.requiredAbis.none { it in measurement.abis }) return ModelTierRefusal.ABI_NOT_BUILT_FOR
+    if (measurement.abis.isEmpty()) return ModelTierRefusal.ABI_UNMEASURED
+    if (IMAGE_MODEL_RUNTIME_ABI !in measurement.abis) return ModelTierRefusal.ABI_NOT_BUILT_FOR
+    if (model.requiredAbis.isNotEmpty() && model.requiredAbis.none { it in measurement.abis }) {
+        return ModelTierRefusal.ABI_NOT_BUILT_FOR
     }
     val free = measurement.freeStorageBytes ?: return ModelTierRefusal.FREE_STORAGE_UNMEASURED
     val need = (model.file.bytes - alreadyHereBytes).coerceAtLeast(0L) + MODEL_FREE_STORAGE_MARGIN_BYTES

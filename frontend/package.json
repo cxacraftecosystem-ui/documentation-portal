@@ -3,8 +3,8 @@
   "version": "0.0.8",
   "private": true,
   "scripts": {
-    "dev": "node scripts/copy-ort-wasm.mjs && next dev",
-    "build": "node scripts/copy-ort-wasm.mjs && next build",
+    "dev": "next dev",
+    "build": "next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
