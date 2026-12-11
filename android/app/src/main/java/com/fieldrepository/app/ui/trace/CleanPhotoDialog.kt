@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import coil3.SingletonImageLoader
 import android.media.ExifInterface
 import com.fieldrepository.app.data.CleanPhotoCopy
 import com.fieldrepository.app.data.CleanPhotoEngine
@@ -58,6 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.io.FileOutputStream
 import java.time.Instant
@@ -251,13 +253,30 @@ private suspend fun cleanFetch(
     val target = File(cleanDir(context), "${original.id}.source")
     if (target.isFile && target.length() > 0L) return@withContext target
     val part = File(target.path + ".part")
-    repository.fetchMediaInto(url, part)
+    val kept = !repository.isOnline(context) && cleanFromImageCache(context, url, part)
+    if (!kept) {
+        try {
+            repository.fetchMediaInto(url, part)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            if (!cleanFromImageCache(context, url, part)) throw failure
+        }
+    }
     if (part.length() <= 0L || !part.renameTo(target)) {
         part.delete()
         throw CleanPhotoRefusal(CleanPhotoCopy.LOAD_FAILED)
     }
     target
 }
+
+private fun cleanFromImageCache(context: Context, url: String, part: File): Boolean = runCatching {
+    val cache = SingletonImageLoader.get(context).diskCache ?: return@runCatching false
+    cache.openSnapshot(url)?.use { snapshot ->
+        cache.fileSystem.copy(snapshot.data, part.toOkioPath())
+        part.length() > 0L
+    } ?: false
+}.getOrDefault(false)
 
 private suspend fun cleanRun(
     source: File,
@@ -355,8 +374,7 @@ private suspend fun cleanSave(
 ): CleanSaved {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", cleaned)
     val baseName = Naming.splitExtension(cleaned.name).first
-    val queueable = CleanPhotoCopy.mayQueue(original)
-    if (queueable && !repository.isOnline(context)) return cleanQueue(context, repository, original, cleaned, uri, baseName, derivation)
+    if (!repository.isOnline(context)) return cleanQueue(context, repository, original, cleaned, uri, baseName, derivation)
     val copy = try {
         repository.uploadMedia(
             context = context,
@@ -372,7 +390,7 @@ private suspend fun cleanSave(
         )
     } catch (failure: Exception) {
         if (failure is CancellationException) throw failure
-        if (!queueable || !CleanPhotoCopy.keepsOffline(failure, repository.isOnline(context))) throw failure
+        if (!CleanPhotoCopy.keepsOffline(failure, repository.isOnline(context))) throw failure
         return cleanQueue(context, repository, original, cleaned, uri, baseName, derivation)
     }
     cleanForget(context, original, cleaned)
@@ -388,17 +406,18 @@ private suspend fun cleanQueue(
     baseName: String,
     derivation: JsonObject,
 ): CleanSaved {
+    val (recordType, recordId) = CleanPhotoCopy.queueTarget(original)
     repository.queueAttachments(
         context = context,
-        recordType = original.linkedRecordType.orEmpty(),
-        recordId = original.linkedRecordId.orEmpty(),
+        recordType = recordType,
+        recordId = recordId,
         label = CleanPhotoCopy.queueLabel(original),
         items = listOf(
             OfflineMediaSpec(
                 uri = uri,
                 overrideBaseName = baseName,
                 processing = emptyList(),
-                linkedType = original.linkedRecordType,
+                linkedType = recordType,
                 derivedFromId = original.id,
                 derivation = derivation,
             ),

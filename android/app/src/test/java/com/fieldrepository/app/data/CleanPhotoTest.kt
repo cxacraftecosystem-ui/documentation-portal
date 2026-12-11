@@ -172,10 +172,10 @@ class CleanPhotoTest {
     }
 
     @Test
-    fun aCopySavedOfflineNeedsTheOriginalsRecord() {
-        assertTrue(CleanPhotoCopy.mayQueue(media("a").copy(linkedRecordId = "p-1")))
-        assertFalse(CleanPhotoCopy.mayQueue(media("a")))
-        assertFalse(CleanPhotoCopy.mayQueue(media("a", linkedRecordType = null).copy(linkedRecordId = "p-1")))
+    fun aCopySavedOfflineQueuesOnTheOriginalsRecordOrOnTheOriginalItself() {
+        assertEquals("product" to "p-1", CleanPhotoCopy.queueTarget(media("a").copy(linkedRecordId = "p-1")))
+        assertEquals("media" to "a", CleanPhotoCopy.queueTarget(media("a", linkedRecordType = null)))
+        assertEquals("media" to "a", CleanPhotoCopy.queueTarget(media("a", linkedRecordType = " ").copy(linkedRecordId = "")))
         assertEquals("Cleaned copy of a.jpg", CleanPhotoCopy.queueLabel(media("a")))
     }
 

@@ -42,8 +42,11 @@ object CleanPhotoCopy {
 
     fun queueLabel(original: MediaFileDto): String = "$COPY_LABEL of ${original.originalFilename}"
 
-    fun mayQueue(original: MediaFileDto): Boolean =
-        !original.linkedRecordType.isNullOrBlank() && !original.linkedRecordId.isNullOrBlank()
+    const val UNLINKED_TARGET_TYPE: String = "media"
+
+    fun queueTarget(original: MediaFileDto): Pair<String, String> =
+        (original.linkedRecordType?.takeIf { it.isNotBlank() } ?: UNLINKED_TARGET_TYPE) to
+            (original.linkedRecordId?.takeIf { it.isNotBlank() } ?: original.id)
 
     fun keepsOffline(failure: Throwable, online: Boolean): Boolean =
         !online || failure is RequestBackoffException || (failure is IOException && RequestGate.isConnectivityFailure(failure))
