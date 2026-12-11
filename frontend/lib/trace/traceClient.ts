@@ -130,8 +130,7 @@ export class Tracer {
         request.signal?.removeEventListener("abort", onAbort);
         reject(
           new Error(
-            "That image could not be handed to the tracing engine. It may already have been used " +
-              "for a trace — pass a fresh copy of the pixels."
+            "That image couldn't be traced. Choose the photograph again, then try again."
           )
         );
       }
@@ -171,8 +170,8 @@ export class Tracer {
       worker = spawn();
     } catch (err) {
       throw new TraceUnavailableError(
-        "This browser would not start a background worker, and tracing is never run on the page " +
-          "thread. Try a current version of Chrome, Edge, Firefox or Safari.",
+        "This browser can't run the tracing tool. Try a current version of Chrome, Edge, Firefox or " +
+          "Safari.",
         { cause: err }
       );
     }
@@ -189,7 +188,7 @@ export class Tracer {
     });
     onceOnly(worker, "onmessageerror", (event) => {
       console.error("[trace] the worker sent a message this page could not deserialize", event);
-      this.failAll("The tracing engine sent something unreadable.");
+      this.failAll("Something went wrong while tracing. Please try again.");
     });
 
     this.worker = worker;
@@ -237,7 +236,7 @@ async function loadSpawn(): Promise<() => TraceWorkerLike> {
     return (await import("./spawnTraceWorker")).spawnTraceWorker;
   } catch (err) {
     throw new TraceUnavailableError(
-      "Tracing engine didn’t load. Reload the page.",
+      "The tracing engine could not be loaded. Check your connection and reload the page.",
       { cause: err }
     );
   }
