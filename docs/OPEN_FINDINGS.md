@@ -50,26 +50,6 @@ reason. The confirmation asks the admin to tell them directly: "Let them know wh
 **To close it.** An optional reason field on send-back. Store it with the status change from F25a,
 and show it on the assignee's task on both clients.
 
-### F27. Tracing materials differ between the web and Android — S
-
-**What is missing.** The two tracing engines carry different subject lists:
-
-| Client | Materials |
-|---|---|
-| Web | "Wood & stone carving" as one material |
-| Android | "Wood carving" and "Stone carving" as two materials, plus "Metalwork" |
-
-The web has no metalwork material. A trace made on the web can't record which kind of carving was
-meant.
-
-**What users see.** The Android picker offers its twelve materials with no note about the web
-(`ui/trace/TraceEnginePresets.kt`; `TRACE_SUBJECT_DIVERGENCE_NOTES` is empty, and
-`TraceEnginePresetsTest` pins it so). If the web's single carving id reaches Android, the phone
-answers "On this phone “Wood & stone carving” is two materials… Choose one of those."
-
-**To close it.** Add the three materials to the web's subject register, or decide which register
-wins and give both engines the same one.
-
 ### Links, text colour and fonts in rich text — L
 
 **What is missing.** The rich-text fields offer bold, italic, lists and the like. They don't offer
@@ -77,17 +57,6 @@ links, text colour or font choices, because the stored document format can't car
 
 **What users see.** The editor offers only what it supports. Its help panel
 (`components/richtext/RichTextEditor.tsx`) no longer lists what it doesn't.
-
-### Android trace settings the phone's engine lacks — S
-
-**What is missing.** The Android tracing engine is a different version from the web's, so a few
-settings exist on only one side. One of them is the choice between the Zhang–Suen and Guo–Hall
-thinning kernels, which both clients leave at the engine's default.
-
-**What users see.** The Android trace panel (`ui/trace/TracePanel.kt`) says "N of M settings aren't
-available on this phone… The trace still works." and hides those settings.
-
-**To close it.** Re-vendor the two engines from the same upstream release.
 
 ### Review decisions with no signal on Android, beyond approving — S
 
