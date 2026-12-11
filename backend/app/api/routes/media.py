@@ -45,6 +45,7 @@ from app.schemas.media import (
 from app.services import (
     consent_gate,
     job_supersede,
+    media_derivation,
     media_mime,
     paid_ai_allowance,
     recording_consent,
@@ -185,6 +186,7 @@ async def _public(rows: Any, viewer: Any = None, *, media_urls: Any = _UNSET_URL
         out["displayFilename"] = display_filename(
             row, record_type=kind or None, record_name=name or None, fallback=row.id
         )
+    await media_derivation.annotate(items, encoded if many else [encoded])
     return encoded
 
 
@@ -495,11 +497,16 @@ async def _complete_old(payload: MediaCompleteRequest, current_user: Any) -> dic
         return await _finish_pending_media(existing, processing_requests, current_user.id, settings)
 
     _assert_owns_object(payload.objectKey, current_user)
+    derived = await media_derivation.original_for(payload, current_user)
+    if derived is not None:
+        payload = media_derivation.with_original_links(payload, derived[0])
     await _assert_upload_landed(payload.objectKey)
 
     await redirect_merged_artisans(payload)
-    data = clean_data(payload.model_dump(exclude={"processingRequests"}))
+    data = clean_data(payload.model_dump(exclude={"processingRequests", *media_derivation.UPLOAD_FIELDS}))
     data = await attach_location(data)
+    if derived is not None:
+        media_derivation.apply(data, *derived)
     data["bucket"] = data.get("bucket") or settings.aws_s3_bucket
     data["url"] = public_url_for_key(data["objectKey"])
     data["uploadedById"] = current_user.id
@@ -881,6 +888,7 @@ async def delete_media(media_id: str, current_user: Any = Depends(get_current_us
     if take is not None:
         await v2_recordings.remove(take.id, current_user)
         return
+    await media_derivation.refuse_delete_with_copies(media_id)
     object_key = getattr(media, "objectKey", None)
     await db.mediafile.delete(where={"id": media_id})
     if object_key:
