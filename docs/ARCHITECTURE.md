@@ -624,7 +624,7 @@ flowchart LR
     T2["backend/app/transcription"]
     W2["transcript web tree"]
     A2["transcript Android tree"]
-    E2["frontend/lib/trace, android/core-*,<br/>trace-engine"]
+    E2["trace engine copy<br/>web, Kotlin, spec, conformance"]
   end
   Q1 -->|sync_questionnaire.py| Q2
   T1 -->|sync_transcription.py| T2
