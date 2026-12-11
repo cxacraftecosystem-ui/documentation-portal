@@ -46,6 +46,8 @@ class OfflineQueueFileTest {
         assertNull(old.ownerUserId)
         assertNull(old.media.single().capturedAt)
         assertNull(old.media.single().location)
+        assertNull(old.media.single().derivedFromId)
+        assertNull(old.media.single().derivation)
     }
 
     @Test

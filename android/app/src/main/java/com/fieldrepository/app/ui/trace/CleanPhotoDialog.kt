@@ -41,6 +41,7 @@ import com.fieldrepository.app.data.CleanPhotoEngine
 import com.fieldrepository.app.data.MediaFileDto
 import com.fieldrepository.app.data.Naming
 import com.fieldrepository.app.data.FieldRepository
+import com.fieldrepository.app.data.OfflineMediaSpec
 import com.fieldrepository.app.data.userMessage
 import com.fieldrepository.app.ui.AppToggle
 import com.fieldrepository.app.ui.FieldCircularProgressIndicator
@@ -69,7 +70,7 @@ private const val CLEAN_DIR: String = "clean-photo"
 
 class CleanPhotoRefusal(message: String) : RuntimeException(message)
 
-private class CleanPlates(
+internal class CleanPlates(
     val before: ImageBitmap,
     val after: ImageBitmap,
     val width: Int,
@@ -77,7 +78,7 @@ private class CleanPlates(
     val derivation: JsonObject,
 )
 
-private sealed interface CleanState {
+internal sealed interface CleanState {
     data object Working : CleanState
     class Ready(val plates: CleanPlates) : CleanState
     class Failed(val message: String) : CleanState
@@ -90,6 +91,7 @@ fun CleanPhotoDialog(
     engine: CleanPhotoEngine,
     repository: FieldRepository,
     onSaved: (MediaFileDto) -> Unit,
+    onQueued: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -123,85 +125,114 @@ fun CleanPhotoDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 640.dp)
-                .fillMaxWidth()
-                .padding(16.dp)
-                .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.large)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                CleanPhotoCopy.ACTION,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            when (val now = state) {
-                CleanState.Working -> Box(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FieldCircularProgressIndicator()
-                        Text(CleanPhotoCopy.WORKING, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+        CleanPhotoPanel(
+            state = state,
+            showEvenOut = engine.supportsFlatten,
+            evenOut = evenOut,
+            saving = saving,
+            saveError = saveError,
+            onEvenOut = { evenOut = it },
+            onCancel = onDismiss,
+            onSave = {
+                val ready = state as? CleanState.Ready
+                if (ready != null) {
+                    saving = true
+                    saveError = null
+                    scope.launch {
+                        runCatching {
+                            cleanSave(context, repository, original, cleanedFile, ready.plates.derivation)
+                        }.onSuccess { saved ->
+                            saving = false
+                            when (saved) {
+                                is CleanSaved.Uploaded -> onSaved(saved.copy)
+                                CleanSaved.Queued -> onQueued()
+                            }
+                        }.onFailure { failure ->
+                            if (failure is CancellationException) throw failure
+                            saving = false
+                            saveError = failure.userMessage(CleanPhotoCopy.SAVE_FAILED)
+                        }
                     }
                 }
-                is CleanState.Ready -> TraceCompare(
-                    photograph = now.plates.before,
-                    trace = now.plates.after,
-                    tracedWidth = now.plates.width,
-                    tracedHeight = now.plates.height,
-                    enabled = !saving,
-                    labels = TraceCompareLabels.CLEAN_PHOTO,
-                )
-                is CleanState.Failed -> TracePanelNote(warning = true, text = now.message)
-            }
-            if (engine.supportsFlatten) {
-                AppToggle(
-                    label = CleanPhotoCopy.EVEN_OUT_LIGHTING,
-                    checked = evenOut,
-                    onCheckedChange = { evenOut = it },
-                    enabled = !saving && state !is CleanState.Working,
-                )
-            }
-            Text(CleanPhotoCopy.NOTE, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
-            saveError?.let { TracePanelNote(warning = true, text = it) }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            },
+        )
+    }
+}
+
+@Composable
+internal fun CleanPhotoPanel(
+    state: CleanState,
+    showEvenOut: Boolean,
+    evenOut: Boolean,
+    saving: Boolean,
+    saveError: String?,
+    onEvenOut: (Boolean) -> Unit,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .widthIn(max = 640.dp)
+            .fillMaxWidth()
+            .padding(16.dp)
+            .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.large)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            CleanPhotoCopy.ACTION,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        when (state) {
+            CleanState.Working -> Box(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    enabled = !saving,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(CleanPhotoCopy.CANCEL) }
-                Button(
-                    onClick = {
-                        val ready = state as? CleanState.Ready ?: return@Button
-                        saving = true
-                        saveError = null
-                        scope.launch {
-                            runCatching {
-                                cleanUpload(context, repository, original, cleanedFile, ready.plates.derivation)
-                            }.onSuccess { copy ->
-                                saving = false
-                                onSaved(copy)
-                            }.onFailure { failure ->
-                                if (failure is CancellationException) throw failure
-                                saving = false
-                                saveError = failure.userMessage(CleanPhotoCopy.SAVE_FAILED)
-                            }
-                        }
-                    },
-                    enabled = !saving && state is CleanState.Ready,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(if (saving) CleanPhotoCopy.SAVING else CleanPhotoCopy.SAVE) }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FieldCircularProgressIndicator()
+                    Text(CleanPhotoCopy.WORKING, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+                }
             }
+            is CleanState.Ready -> TraceCompare(
+                photograph = state.plates.before,
+                trace = state.plates.after,
+                tracedWidth = state.plates.width,
+                tracedHeight = state.plates.height,
+                enabled = !saving,
+                labels = TraceCompareLabels.CLEAN_PHOTO,
+            )
+            is CleanState.Failed -> TracePanelNote(warning = true, text = state.message)
+        }
+        if (showEvenOut) {
+            AppToggle(
+                label = CleanPhotoCopy.EVEN_OUT_LIGHTING,
+                checked = evenOut,
+                onCheckedChange = onEvenOut,
+                enabled = !saving && state !is CleanState.Working,
+            )
+        }
+        Text(CleanPhotoCopy.NOTE, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+        saveError?.let { TracePanelNote(warning = true, text = it) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = onCancel,
+                enabled = !saving,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            ) { Text(CleanPhotoCopy.CANCEL) }
+            Button(
+                onClick = onSave,
+                enabled = !saving && state is CleanState.Ready,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            ) { Text(if (saving) CleanPhotoCopy.SAVING else CleanPhotoCopy.SAVE) }
         }
     }
 }
@@ -310,29 +341,74 @@ private fun cleanDecode(source: File): Bitmap {
     return upright
 }
 
-private suspend fun cleanUpload(
+private sealed interface CleanSaved {
+    class Uploaded(val copy: MediaFileDto) : CleanSaved
+    data object Queued : CleanSaved
+}
+
+private suspend fun cleanSave(
     context: Context,
     repository: FieldRepository,
     original: MediaFileDto,
     cleaned: File,
     derivation: JsonObject,
-): MediaFileDto {
+): CleanSaved {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", cleaned)
-    val copy = repository.uploadMedia(
-        context = context,
-        uri = uri,
-        linkedRecordType = original.linkedRecordType,
-        linkedRecordId = original.linkedRecordId,
-        caption = null,
-        location = null,
-        processingRequests = emptyList(),
-        overrideBaseName = Naming.splitExtension(cleaned.name).first,
-        derivedFromId = original.id,
-        derivation = derivation,
-    )
-    withContext(Dispatchers.IO) {
-        cleaned.delete()
-        File(cleanDir(context), "${original.id}.source").delete()
+    val baseName = Naming.splitExtension(cleaned.name).first
+    val queueable = CleanPhotoCopy.mayQueue(original)
+    if (queueable && !repository.isOnline(context)) return cleanQueue(context, repository, original, cleaned, uri, baseName, derivation)
+    val copy = try {
+        repository.uploadMedia(
+            context = context,
+            uri = uri,
+            linkedRecordType = original.linkedRecordType,
+            linkedRecordId = original.linkedRecordId,
+            caption = null,
+            location = null,
+            processingRequests = emptyList(),
+            overrideBaseName = baseName,
+            derivedFromId = original.id,
+            derivation = derivation,
+        )
+    } catch (failure: Exception) {
+        if (failure is CancellationException) throw failure
+        if (!queueable || !CleanPhotoCopy.keepsOffline(failure, repository.isOnline(context))) throw failure
+        return cleanQueue(context, repository, original, cleaned, uri, baseName, derivation)
     }
-    return copy
+    cleanForget(context, original, cleaned)
+    return CleanSaved.Uploaded(copy)
+}
+
+private suspend fun cleanQueue(
+    context: Context,
+    repository: FieldRepository,
+    original: MediaFileDto,
+    cleaned: File,
+    uri: android.net.Uri,
+    baseName: String,
+    derivation: JsonObject,
+): CleanSaved {
+    repository.queueAttachments(
+        context = context,
+        recordType = original.linkedRecordType.orEmpty(),
+        recordId = original.linkedRecordId.orEmpty(),
+        label = CleanPhotoCopy.queueLabel(original),
+        items = listOf(
+            OfflineMediaSpec(
+                uri = uri,
+                overrideBaseName = baseName,
+                processing = emptyList(),
+                linkedType = original.linkedRecordType,
+                derivedFromId = original.id,
+                derivation = derivation,
+            ),
+        ),
+    )
+    cleanForget(context, original, cleaned)
+    return CleanSaved.Queued
+}
+
+private suspend fun cleanForget(context: Context, original: MediaFileDto, cleaned: File) = withContext(Dispatchers.IO) {
+    cleaned.delete()
+    File(cleanDir(context), "${original.id}.source").delete()
 }

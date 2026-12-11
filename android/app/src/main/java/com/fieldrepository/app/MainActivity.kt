@@ -11725,7 +11725,7 @@ private fun DiscardBadge(contentDescription: String, onClick: () -> Unit, modifi
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun AndroidSavedMediaPreview(
+internal fun AndroidSavedMediaPreview(
     context: Context,
     media: com.fieldrepository.app.data.MediaFileDto,
     onDelete: (() -> Unit)? = null,
@@ -11736,7 +11736,6 @@ private fun AndroidSavedMediaPreview(
     var showViewer by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val offlinePreview = com.fieldrepository.app.ui.rememberOfflinePreview(media.id)
-    val cleanEngine = remember { com.fieldrepository.app.data.CleanPhotoEngines.current }
     var cleaning by remember(media.id) { mutableStateOf(false) }
     var cleanedHere by remember(media.id) { mutableStateOf<List<com.fieldrepository.app.data.MediaFileDto>>(emptyList()) }
     val cleanLabel = com.fieldrepository.app.data.CleanPhotoCopy.rowLabel(media, savedHere = cleanedHere.isNotEmpty())
@@ -11799,7 +11798,7 @@ private fun AndroidSavedMediaPreview(
                 offlinePreview = offlinePreview.file,
                 onDismiss = { showViewer = false },
                 expand = com.fieldrepository.app.ui.AudioExpand(media.id, media.originalFilename, sizeBytes = media.byteSize, onSave = { saveMediaToDevice(context, media.url, media.originalFilename, media.mimeType) }).takeIf { media.mediaType.equals("AUDIO", ignoreCase = true) },
-                onClean = if (cleanEngine != null && repository != null && com.fieldrepository.app.data.CleanPhotoCopy.mayClean(media)) {
+                onClean = if (repository != null && com.fieldrepository.app.data.CleanPhotoCopy.mayClean(media)) {
                     { showViewer = false; cleaning = true }
                 } else {
                     null
@@ -11807,16 +11806,20 @@ private fun AndroidSavedMediaPreview(
             )
         }
         val readableUrl = media.url
-        if (cleaning && cleanEngine != null && repository != null && readableUrl != null) {
+        if (cleaning && repository != null && readableUrl != null) {
             com.fieldrepository.app.ui.trace.CleanPhotoDialog(
                 original = media,
                 readableUrl = readableUrl,
-                engine = cleanEngine,
+                engine = com.fieldrepository.app.data.CleanPhotoEngines.current,
                 repository = repository,
                 onSaved = { copy ->
                     cleaning = false
                     cleanedHere = cleanedHere + copy
                     notice(com.fieldrepository.app.data.CleanPhotoCopy.SAVED)
+                },
+                onQueued = {
+                    cleaning = false
+                    notice(com.fieldrepository.app.data.CleanPhotoCopy.QUEUED)
                 },
                 onDismiss = { cleaning = false }
             )

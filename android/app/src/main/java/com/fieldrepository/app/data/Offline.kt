@@ -47,7 +47,9 @@ data class PendingMedia(
     val stepIndex: Int? = null,
     val location: LocationRequest? = null,
     val capturedAt: String? = null,
-    val spokenLanguage: String? = null
+    val spokenLanguage: String? = null,
+    val derivedFromId: String? = null,
+    val derivation: JsonObject? = null
 )
 
 @Serializable
@@ -152,7 +154,9 @@ data class OfflineMediaSpec(
     val processing: List<String>? = null,
     val linkedType: String? = null,
     val stepIndex: Int? = null,
-    val location: LocationRequest? = null
+    val location: LocationRequest? = null,
+    val derivedFromId: String? = null,
+    val derivation: JsonObject? = null
 )
 
 object ConnectivityObserver {
@@ -383,7 +387,9 @@ object OfflineOutbox {
         stageStep: Int? = null,
         linkedType: String? = null,
         stepIndex: Int? = null,
-        location: LocationRequest? = null
+        location: LocationRequest? = null,
+        derivedFromId: String? = null,
+        derivation: JsonObject? = null
     ): PendingMedia {
         val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
         val originalName = displayName(context, uri) ?: "field-media-${System.currentTimeMillis()}"
@@ -408,7 +414,9 @@ object OfflineOutbox {
             stepIndex = stepIndex,
             location = location,
             capturedAt = Instant.now().toString(),
-            spokenLanguage = SpokenLanguageChoices.forKey(uri.toString())
+            spokenLanguage = SpokenLanguageChoices.forKey(uri.toString()),
+            derivedFromId = derivedFromId,
+            derivation = derivation
         )
     }
 

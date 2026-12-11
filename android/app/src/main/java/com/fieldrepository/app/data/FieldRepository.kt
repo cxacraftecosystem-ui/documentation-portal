@@ -2237,7 +2237,9 @@ class FieldRepository(
                 stageStep = spec.stageStep,
                 linkedType = spec.linkedType,
                 stepIndex = spec.stepIndex,
-                location = spec.location
+                location = spec.location,
+                derivedFromId = spec.derivedFromId,
+                derivation = spec.derivation
             )
         }
         OfflineOutbox.enqueue(
@@ -2628,23 +2630,15 @@ class FieldRepository(
             linkedRecordId = linkedRecordId,
             onProgress = null
         )
-        val resolvedProcessing = pm.processing ?: UploadTranscribe.legacy(pm.mediaType)
         completeUpload(
-            MediaCompleteRequest(
-                originalFilename = filename,
-                mediaType = pm.mediaType,
-                mimeType = pm.mimeType,
+            pm.completeRequest(
+                filename = filename,
                 sizeBytes = file.length(),
                 objectKey = target.objectKey,
                 bucket = target.bucket,
                 url = target.publicUrl,
-                caption = pm.caption.blankToNull(),
                 linkedRecordType = linkedRecordType,
-                linkedRecordId = linkedRecordId.blankToNull(),
-                recordedAt = pm.capturedAt ?: Instant.now().toString(),
-                location = pm.location,
-                processingRequests = resolvedProcessing,
-                extraMetadata = SpokenLanguages.metadata(null, pm.spokenLanguage, pm.mediaType)
+                linkedRecordId = linkedRecordId
             ),
             target.checksum
         )
@@ -3027,6 +3021,33 @@ private fun trimRedundantTail(recordName: String, what: String): String {
     val cut = trimmed.lowercase().lastIndexOf("measurement")
     return if (cut > 0) trimmed.substring(0, cut).trim() else trimmed
 }
+
+internal fun PendingMedia.completeRequest(
+    filename: String,
+    sizeBytes: Long,
+    objectKey: String,
+    bucket: String?,
+    url: String?,
+    linkedRecordType: String,
+    linkedRecordId: String
+): MediaCompleteRequest = MediaCompleteRequest(
+    originalFilename = filename,
+    mediaType = mediaType,
+    mimeType = mimeType,
+    sizeBytes = sizeBytes,
+    objectKey = objectKey,
+    bucket = bucket,
+    url = url,
+    caption = caption.blankToNull(),
+    linkedRecordType = linkedRecordType,
+    linkedRecordId = linkedRecordId.blankToNull(),
+    recordedAt = capturedAt ?: Instant.now().toString(),
+    location = location,
+    processingRequests = processing ?: UploadTranscribe.legacy(mediaType),
+    extraMetadata = SpokenLanguages.metadata(null, spokenLanguage, mediaType),
+    derivedFromId = derivedFromId.blankToNull(),
+    derivation = derivation
+)
 
 internal fun replayRefusedFilesSentence(refused: List<String>, unlinked: Boolean): String {
     val reasons = refused.distinct().joinToString(" ")
