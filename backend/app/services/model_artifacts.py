@@ -202,12 +202,12 @@ IMAGE_MODEL_ARTIFACTS: tuple[ImageModelArtifact, ...] = (
             "the web host."
         ),
         files=(
-            AsrArtifactFile(
+            ModelArtifactFile(
                 file_name="ort-wasm-simd-threaded.wasm",
                 sha256="4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
                 bytes=14_848_852,
             ),
-            AsrArtifactFile(
+            ModelArtifactFile(
                 file_name="ort-wasm-simd-threaded.asyncify.wasm",
                 sha256="ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec",
                 bytes=28_747_738,
