@@ -144,11 +144,8 @@ for (const width of WIDTHS) {
       await measure.getByRole("button", { name: "Scale card, 100 mm" }).click();
       const photo = measure.getByRole("img", { name: "Place marks on this photograph to measure a dimension" });
       await expect(photo).toBeVisible();
-      const viewport = photo.locator("xpath=..");
-      const area = await viewport.boundingBox();
-      if (area === null) throw new Error("The measuring photograph has no box.");
-      await viewport.click({ position: { x: area.width * 0.25, y: area.height * 0.5 } });
-      await viewport.click({ position: { x: area.width * 0.75, y: area.height * 0.5 } });
+      await measure.getByRole("button", { name: /^Reference, first end/ }).press("ArrowLeft");
+      await measure.getByRole("button", { name: /^Reference, second end/ }).press("ArrowRight");
       await expect(measure.getByRole("button", { name: "Use this scale" })).toBeVisible();
       await shootAround(page, `${width}-set-scale`, measure);
 
