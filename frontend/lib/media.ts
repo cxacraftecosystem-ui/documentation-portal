@@ -1,7 +1,7 @@
 import { API_BASE, ApiError, apiFetch, getSessionMarker } from "@/lib/api";
 import { field, questionSequence, recordingFilename, sectionSequence, splitExtension } from "@/lib/naming";
 import { processingFor, withSpokenLanguage } from "@/lib/transcript/uploadChoice";
-import type { MediaFile, MediaType } from "@/lib/types";
+import type { DerivationPayload, MediaFile, MediaType } from "@/lib/types";
 
 export function inferMediaType(file: File): MediaType {
   if (file.type.startsWith("image/")) return "IMAGE";
@@ -860,6 +860,8 @@ type CompleteParams = {
   recordedAt?: string;
   recordedTimezone?: string;
   processingRequests: string[];
+  derivedFromId?: string | null;
+  derivation?: DerivationPayload | null;
 };
 
 function resolveProcessing(file: File, requested: string[] | undefined, always: boolean, flag?: boolean): string[] {
@@ -885,7 +887,8 @@ async function completeUpload(file: File, staged: StagedObject, params: Complete
       extraMetadata: withSpokenLanguage(file, params.extraMetadata),
       recordedAt: params.recordedAt,
       recordedTimezone: params.recordedTimezone,
-      processingRequests: params.processingRequests
+      processingRequests: params.processingRequests,
+      ...(params.derivedFromId ? { derivedFromId: params.derivedFromId, derivation: params.derivation ?? null } : {})
     })
   });
 }
@@ -952,6 +955,8 @@ export async function uploadMediaFile({
   alwaysTranscribe = false,
   transcribe,
   processingRequests,
+  derivedFromId,
+  derivation,
   onProgress
 }: {
   file: File;
@@ -965,6 +970,8 @@ export async function uploadMediaFile({
   alwaysTranscribe?: boolean;
   transcribe?: boolean;
   processingRequests?: string[];
+  derivedFromId?: string | null;
+  derivation?: DerivationPayload | null;
   onProgress?: (loaded: number, total: number) => void;
 }) {
   const [record] = takeStagedFor([file]);
@@ -980,7 +987,9 @@ export async function uploadMediaFile({
       extraMetadata,
       recordedAt,
       recordedTimezone,
-      processingRequests: resolveProcessing(file, processingRequests, alwaysTranscribe, transcribe)
+      processingRequests: resolveProcessing(file, processingRequests, alwaysTranscribe, transcribe),
+      derivedFromId,
+      derivation
     }
   });
 }
@@ -1013,6 +1022,8 @@ export async function uploadMediaBatch({
   alwaysTranscribe = false,
   transcribe,
   processingRequests,
+  derivedFromId,
+  derivation,
   onProgress
 }: {
   files: File[];
@@ -1026,6 +1037,8 @@ export async function uploadMediaBatch({
   alwaysTranscribe?: boolean;
   transcribe?: readonly (boolean | undefined)[];
   processingRequests?: string[];
+  derivedFromId?: string | null;
+  derivation?: DerivationPayload | null;
   onProgress?: (progress: BatchProgress) => void;
 }): Promise<BatchResult> {
   const records = takeStagedFor(files);
@@ -1076,7 +1089,9 @@ export async function uploadMediaBatch({
           extraMetadata,
           recordedAt,
           recordedTimezone,
-          processingRequests: resolveProcessing(file, processingRequests, alwaysTranscribe, transcribe?.[index])
+          processingRequests: resolveProcessing(file, processingRequests, alwaysTranscribe, transcribe?.[index]),
+          derivedFromId,
+          derivation
         }
       });
     } catch (error) {

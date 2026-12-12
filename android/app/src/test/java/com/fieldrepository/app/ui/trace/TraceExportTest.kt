@@ -94,15 +94,11 @@ class TraceExportTest {
     )
 
     @Test
-    fun onlyTheEpsWriterStampsTheTracersNameWithMetadataOff() {
+    fun noWriterStampsTheTracersNameWithMetadataOff() {
         assertFalse("SvgExport stamped a title with includeMetadata off", write(ExportFormat.SVG).contains("Offline Tracer"))
         assertFalse("PdfWriter stamped an /Info object with includeMetadata off", write(ExportFormat.PDF).contains("Offline Tracer"))
         assertFalse("DxfWriter has no product name under any option", write(ExportFormat.DXF).contains("Offline Tracer"))
-        assertTrue(
-            "EpsWriter writes %%Creator outside the includeMetadata guard. If this ever becomes " +
-                "false, TRACE_EXPORT_ENGINE_NAME_SENTENCE must stop being printed for the EPS.",
-            write(ExportFormat.EPS).contains("Offline Tracer"),
-        )
+        assertFalse("EpsWriter stamped %%Creator with includeMetadata off", write(ExportFormat.EPS).contains("Offline Tracer"))
     }
 
     @Test
@@ -253,14 +249,6 @@ class TraceExportTest {
             TRACE_EXPORT_NO_FRAME_SENTENCE in
                 traceExportLosses(svg, null, frameNote = "Cropped on the device to 900x1200 at (30, 40) of 2000x1500."),
         )
-    }
-
-    @Test
-    fun onlyTheEpsRowWarnsAboutTheTracersName() {
-        TRACE_EXPORT_FORMATS.forEach {
-            val warned = TRACE_EXPORT_ENGINE_NAME_SENTENCE in traceExportLosses(it, null)
-            assertEquals("${it.id} disagrees with the writers about branding", it.id == "eps", warned)
-        }
     }
 
     @Test

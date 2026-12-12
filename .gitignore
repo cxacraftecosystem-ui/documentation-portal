@@ -108,3 +108,6 @@ expected-failures.txt
 
 # The transcription working directory (app/transcription/workdir.py, D37).
 backend/var/
+
+android/app/libs/
+android/app/src/androidTest/assets/trace-models/

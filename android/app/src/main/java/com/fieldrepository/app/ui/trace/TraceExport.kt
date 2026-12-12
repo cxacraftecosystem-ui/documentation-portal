@@ -214,9 +214,6 @@ const val TRACE_ATTACH_SENTENCE: String =
 const val TRACE_EXPORT_PREVIEW_SENTENCE: String =
     "This is a quick preview. Trace at full size before saving."
 
-const val TRACE_EXPORT_ENGINE_NAME_SENTENCE: String =
-    "The file notes the tracing software used — nothing about you."
-
 const val TRACE_EXPORT_NO_PROVENANCE_SENTENCE: String =
     "The file doesn't record its source photo. Keep them together."
 
@@ -247,7 +244,6 @@ fun traceExportLosses(
         }
         "eps" -> {
             out += "No transparency — see-through parts are flattened."
-            out += TRACE_EXPORT_ENGINE_NAME_SENTENCE
             out += TRACE_EXPORT_NO_PROVENANCE_SENTENCE
         }
         "pdf" -> {

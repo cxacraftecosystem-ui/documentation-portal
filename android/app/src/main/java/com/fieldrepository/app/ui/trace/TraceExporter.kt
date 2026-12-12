@@ -10,6 +10,7 @@ class TraceExportRequest(
     val format: TraceExportFormat,
     val background: Int?,
     val provenanceNote: String,
+    val mmPerPx: Double? = null,
 )
 
 sealed class TraceExportOutcome {

@@ -1,18 +1,23 @@
 "use client";
 
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { Download, ExternalLink, FileText, Headphones, Image as ImageIcon, ImageOff, Loader2, Maximize2, Video, X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { Download, ExternalLink, FileText, Headphones, Image as ImageIcon, ImageOff, Loader2, Maximize2, Sparkles, Video, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useMediaUrl } from "@/components/hooks/useMediaUrl";
 import { Markdown } from "@/components/Markdown";
 import { DownloadMediaButton } from "@/components/media/DownloadMediaButton";
 import { TranscriptInsights } from "@/components/media/TranscriptInsights";
 import { MediaActionButton } from "@/components/media/MediaActionButton";
+import { CleanedCopyChips } from "@/components/media/CleanedCopyChips";
+import { CleanPhotoPanel, type CleanSaved } from "@/components/media/CleanPhotoPanel";
 import { AudioPlayer } from "@/components/ui/AudioPlayer";
 import { bytes } from "@/lib/format";
+import { apiFetch } from "@/lib/api";
+import { CLEANED_COPY_QUEUED, CLEANED_COPY_SAVED, CLEAN_PHOTO_LABEL, CLEAN_PHOTO_UNAVAILABLE, canCleanPhoto } from "@/lib/cleanPhoto";
+import { loadCleanPhoto, type CleanPhotoEngine } from "@/lib/cleanPhotoEngine";
 import { downloadUploadedMedia } from "@/lib/localMediaDownload";
-import type { MediaType } from "@/lib/types";
+import type { MediaFile, MediaType } from "@/lib/types";
 import { mediaFileMissing } from "@/lib/mediaUrlRefresh";
 
 export type PreviewMedia = {
@@ -27,7 +32,65 @@ export type PreviewMedia = {
   transcriptStatus?: string | null;
   transcriptText?: string | null;
   transcriptError?: string | null;
+  linkedRecordType?: string | null;
+  linkedRecordId?: string | null;
+  recordedAt?: string | null;
+  createdAt?: string | null;
+  derivedFromId?: string | null;
+  derivedCopyIds?: string[] | null;
 };
+
+export function mediaPreview(media: MediaFile): PreviewMedia {
+  return {
+    key: media.id,
+    id: media.id,
+    name: media.originalFilename,
+    mediaType: media.mediaType,
+    mimeType: media.mimeType,
+    sizeBytes: media.sizeBytes,
+    url: media.url,
+    caption: media.caption,
+    transcriptStatus: media.transcriptStatus,
+    transcriptText: media.transcriptText,
+    transcriptError: media.transcriptError,
+    linkedRecordType: media.linkedRecordType,
+    linkedRecordId: media.linkedRecordId,
+    recordedAt: media.recordedAt,
+    createdAt: media.createdAt,
+    derivedFromId: media.derivedFromId ?? null,
+    derivedCopyIds: media.derivedCopyIds ?? null
+  };
+}
+
+export async function loadMediaPreview(id: string, known: readonly MediaFile[] = []): Promise<PreviewMedia | null> {
+  const local = known.find((media) => media.id === id);
+  if (local) return mediaPreview(local);
+  try {
+    return mediaPreview(await apiFetch<MediaFile>(`/media/${encodeURIComponent(id)}`));
+  } catch {
+    return null;
+  }
+}
+
+function useCleanPhotoEngine(wanted: boolean): { engine: CleanPhotoEngine | null; ensure: () => Promise<CleanPhotoEngine | null> } {
+  const [engine, setEngine] = useState<CleanPhotoEngine | null>(null);
+  useEffect(() => {
+    if (!wanted) return;
+    let cancelled = false;
+    void loadCleanPhoto().then((loaded) => {
+      if (!cancelled) setEngine(loaded);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [wanted]);
+  const ensure = useCallback(async () => {
+    const loaded = await loadCleanPhoto();
+    if (loaded !== null) setEngine(loaded);
+    return loaded;
+  }, []);
+  return { engine, ensure };
+}
 
 export function resolvePreviewKind(item: Pick<PreviewMedia, "mediaType" | "mimeType" | "name">): MediaType {
   if (item.mediaType === "IMAGE" || item.mediaType === "VIDEO" || item.mediaType === "AUDIO" || item.mediaType === "PDF") {
@@ -193,12 +256,60 @@ export function MediaPreviewTile({
   );
 }
 
-export function MediaLightbox({ item: given, onClose }: { item: PreviewMedia; onClose: () => void }) {
+export function MediaLightbox({
+  item: initial,
+  onClose,
+  onMediaChanged
+}: {
+  item: PreviewMedia;
+  onClose: () => void;
+  onMediaChanged?: () => void;
+}) {
+  const [given, setGiven] = useState<PreviewMedia>(initial);
+  const [cleaning, setCleaning] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    setGiven(initial);
+    setCleaning(false);
+    setNotice(null);
+  }, [initial]);
   const { src, onError, failed: loadFailed } = useMediaUrl(given);
   const fileMissing = loadFailed && mediaFileMissing(given?.id);
   const item = { ...given, url: src ?? given.url };
   const downOnBackdrop = useRef(false);
   const kind = resolvePreviewKind(item);
+  const cleanable = canCleanPhoto(item) && !loadFailed;
+  const { engine, ensure } = useCleanPhotoEngine(cleanable);
+  const showClean = cleanable && !cleaning;
+
+  async function startClean() {
+    setNotice(null);
+    const ready = engine ?? (await ensure());
+    if (ready === null) {
+      setNotice(CLEAN_PHOTO_UNAVAILABLE);
+      return;
+    }
+    setCleaning(true);
+  }
+
+  async function openRelated(id: string) {
+    const next = await loadMediaPreview(id);
+    if (next === null) return;
+    setCleaning(false);
+    setNotice(null);
+    setGiven(next);
+  }
+
+  function cleanSaved(saved: CleanSaved) {
+    setCleaning(false);
+    onMediaChanged?.();
+    if (saved.queued) {
+      setNotice(CLEANED_COPY_QUEUED);
+      return;
+    }
+    setNotice(CLEANED_COPY_SAVED);
+    setGiven(mediaPreview(saved.media));
+  }
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -222,15 +333,22 @@ export function MediaLightbox({ item: given, onClose }: { item: PreviewMedia; on
       }}
     >
       <div
-        className="grid max-h-[92vh] w-full max-w-5xl gap-3 overflow-hidden rounded-lg bg-field-50 p-4 shadow-2xl"
+        className="grid max-h-[92vh] w-full max-w-5xl grid-cols-[minmax(0,1fr)] gap-3 overflow-hidden rounded-lg bg-field-50 p-4 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-64">
             <h2 className="truncate font-display font-bold text-2xl text-ink">{item.caption || item.name}</h2>
             <p className="text-sm text-ink-muted">{mediaLabel(item)}</p>
+            <CleanedCopyChips media={item} onOpen={(id) => void openRelated(id)} className="mt-1.5" />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {showClean ? (
+              <button type="button" className="field-button-secondary" onClick={() => void startClean()}>
+                <Sparkles className="h-4 w-4" aria-hidden />
+                {CLEAN_PHOTO_LABEL}
+              </button>
+            ) : null}
             {item.url ? (
               <MediaActionButton
                 kind="download"
@@ -249,8 +367,29 @@ export function MediaLightbox({ item: given, onClose }: { item: PreviewMedia; on
             </button>
           </div>
         </div>
+        {notice ? (
+          <p role="status" className="text-sm text-ink-muted">
+            {notice}
+          </p>
+        ) : null}
         <div className="grid max-h-[74vh] place-items-center overflow-auto rounded-md bg-card p-3">
-          {item.url && loadFailed ? (
+          {cleaning && engine !== null && item.id && item.url ? (
+            <CleanPhotoPanel
+              engine={engine}
+              original={{
+                id: item.id,
+                linkedRecordType: item.linkedRecordType,
+                linkedRecordId: item.linkedRecordId,
+                recordedAt: item.recordedAt,
+                createdAt: item.createdAt,
+                caption: item.caption
+              }}
+              name={item.caption || item.name}
+              src={item.url}
+              onCancel={() => setCleaning(false)}
+              onSaved={cleanSaved}
+            />
+          ) : item.url && loadFailed ? (
             <div role="status" className="grid gap-3 text-center text-ink-muted" data-testid="media-lightbox-failed">
               <ImageOff className="mx-auto h-6 w-6" aria-hidden />
               <p>{fileMissing ? "File missing. Ask an admin to upload it again." : "This file couldn’t be loaded."}</p>

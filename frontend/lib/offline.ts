@@ -7,6 +7,7 @@ import { setSpokenLanguages, spokenLanguagesOf, transcribeFlags } from "@/lib/tr
 import { writeBody } from "@/lib/writeBody";
 import { countNoun } from "@/lib/format";
 import { editedFields } from "@/lib/recordDiff";
+import type { DerivationPayload } from "@/lib/types";
 
 const DB_NAME = "field-repo-outbox";
 const DB_VERSION = 1;
@@ -47,6 +48,8 @@ export type OutboxMediaBatch = {
   spokenLanguages?: (string | null)[];
   stepIndex?: number;
   linkedRecordId?: string | null;
+  derivedFromId?: string | null;
+  derivation?: DerivationPayload | null;
 };
 
 export function withTranscribeFlags(batch: OutboxMediaBatch): OutboxMediaBatch {
@@ -406,7 +409,9 @@ async function runSync(): Promise<SyncResult> {
             recordedTimezone: batch.recordedTimezone ?? undefined,
             extraMetadata: batch.extraMetadata,
             alwaysTranscribe: batch.alwaysTranscribe ?? batch.transcribeAudio === true,
-            transcribe: transcribeFlagsFor(batch, batch.files)
+            transcribe: transcribeFlagsFor(batch, batch.files),
+            derivedFromId: batch.derivedFromId,
+            derivation: batch.derivation
           });
           mediaFailed.push(...result.failed);
           uploaded.add(index);

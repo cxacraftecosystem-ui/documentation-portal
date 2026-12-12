@@ -2,6 +2,7 @@ package com.fieldrepository.app.ui.trace
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +19,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import com.fieldrepository.app.data.ExportScale
 import com.fieldrepository.app.ui.FieldCircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -66,6 +74,9 @@ fun TraceExportCard(
     modifier: Modifier = Modifier,
     onBackgroundChange: ((white: Boolean) -> Unit)? = null,
     onNeedFullResolution: (() -> Unit)? = null,
+    mmPerPx: Double? = null,
+    scaleSet: Boolean = false,
+    onSetScale: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -107,6 +118,14 @@ fun TraceExportCard(
             "$TRACE_EXPORT_FORMAT_COUNT formats of the same drawing.",
             color = MaterialTheme.field.muted,
             style = MaterialTheme.typography.bodySmall,
+        )
+
+        TraceExportSizeRow(
+            label = ExportScale.exportSizeLabel(documentWidth.toDouble(), documentHeight.toDouble(), mmPerPx),
+            scaled = mmPerPx != null,
+            scaleSet = scaleSet,
+            busy = busy,
+            onSetScale = onSetScale,
         )
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -186,7 +205,7 @@ fun TraceExportCard(
                     lineHeight = 17.sp,
                 )
                 if (onNeedFullResolution != null) {
-                    OutlinedButton(
+                    TraceSecondaryButton(
                         onClick = { if (!busy) onNeedFullResolution() },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth().heightIn48(),
@@ -206,9 +225,9 @@ fun TraceExportCard(
             }
 
             else -> {
-                OutlinedButton(
+                TraceSecondaryButton(
                     onClick = {
-                        if (busy) return@OutlinedButton
+                        if (busy) return@TraceSecondaryButton
                         onBusyChange(true)
                         working = true
                         saved = null
@@ -229,6 +248,7 @@ fun TraceExportCard(
                                     shapeCount = shapeCount,
                                     nodeCount = nodeCount,
                                     frameNote = frameNote,
+                                    mmPerPx = mmPerPx,
                                 )
                             }
                                 .onSuccess { outcome ->
@@ -299,9 +319,9 @@ fun TraceExportCard(
                     }
 
                     if (file.shareUri != null) {
-                        OutlinedButton(
+                        TraceSecondaryButton(
                             onClick = {
-                                val send = traceExportShareIntent(file) ?: return@OutlinedButton
+                                val send = traceExportShareIntent(file) ?: return@TraceSecondaryButton
                                 runCatching {
                                     context.startActivity(
                                         Intent.createChooser(send, "Send the drawing")
@@ -346,6 +366,76 @@ sealed class TraceWriteOutcome {
     class Refused(val reason: String) : TraceWriteOutcome()
 }
 
+@Composable
+private fun TraceExportSizeRow(
+    label: String,
+    scaled: Boolean,
+    scaleSet: Boolean,
+    busy: Boolean,
+    onSetScale: (() -> Unit)?,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("trace-export-size-card"),
+    ) {
+        Icon(
+            Icons.Filled.Straighten,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                "Export size",
+                color = MaterialTheme.field.muted,
+                style = MaterialTheme.typography.labelMedium,
+            )
+            Text(
+                label,
+                display = true,
+                color = if (scaled) MaterialTheme.colorScheme.onSurface else MaterialTheme.field.muted,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.testTag("trace-export-size"),
+            )
+        }
+        if (onSetScale != null) {
+            TraceSecondaryButton(
+                onClick = { if (!busy) onSetScale() },
+                enabled = !busy,
+                modifier = Modifier.heightIn48(),
+            ) {
+                Text(if (scaleSet) "Change scale" else "Set scale", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TraceSecondaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        border = BorderStroke(1.dp, MaterialTheme.field.hairline),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        content = content,
+    )
+}
+
 private suspend fun traceWriteExport(
     context: Context,
     exporter: TraceEngineExporter,
@@ -360,12 +450,20 @@ private suspend fun traceWriteExport(
     shapeCount: Int,
     nodeCount: Int,
     frameNote: String,
+    mmPerPx: Double?,
 ): TraceWriteOutcome {
     var note = ""
     val bytes: ByteArray = when (plan) {
         is TraceExportPlan.Refused -> return TraceWriteOutcome.Refused(plan.reason)
 
-        is TraceExportPlan.FromTraceSvg -> traceSvg.toByteArray(Charsets.UTF_8)
+        is TraceExportPlan.FromTraceSvg -> {
+            val scaled = if (mmPerPx != null && geometry != null) {
+                traceScaledSvg(geometry, documentWidth, documentHeight, documentBackground, mmPerPx)
+            } else {
+                traceSvg
+            }
+            scaled.toByteArray(Charsets.UTF_8)
+        }
 
         is TraceExportPlan.FromPlatformRaster -> {
             val handle = geometry
@@ -399,6 +497,7 @@ private suspend fun traceWriteExport(
                         nodeCount = nodeCount,
                         frameNote = frameNote,
                     ),
+                    mmPerPx = mmPerPx,
                 )
             )
             when (outcome) {
