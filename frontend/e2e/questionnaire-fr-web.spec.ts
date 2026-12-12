@@ -564,7 +564,7 @@ test("@qf:Q2 @qf:Q5 the session is an accordion of sections that counts question
   await expect(page.getByRole("switch", { name: "Type answers" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Section A actions" })).toBeVisible();
   const offsets = await page.evaluate(() => {
-    const header = document.querySelector("[data-session-header]")!.getBoundingClientRect().height;
+    const header = parseFloat(getComputedStyle(document.querySelector("[data-session-header]")!).height);
     const margin = parseFloat(getComputedStyle(document.querySelector("[data-section='A']")!).scrollMarginTop);
     return { header: Math.ceil(header), margin };
   });
