@@ -1,0 +1,198 @@
+name: Ops - import the workshop Drive folders
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Write to the Field Repository. Unticked plans and prints counts only."
+        type: boolean
+        default: false
+      phase:
+        description: "records, media, or both"
+        type: choice
+        options: [both, records, media]
+        default: both
+      limit:
+        description: "Upload at most this many files per shard (0 uploads every file)"
+        type: string
+        default: "0"
+      only_shards:
+        description: "Comma-separated shard numbers to run (blank runs every shard)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ops-import-drive-workshops
+  cancel-in-progress: false
+
+env:
+  PLAN: scripts/ops/import_drive_workshops.plan.json.enc
+  SHARDS: "16"
+
+jobs:
+  records:
+    name: Records
+    if: ${{ github.ref == 'refs/heads/main' && inputs.phase != 'media' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+          check-latest: true
+
+      - name: Create the records
+        env:
+          IMPORT_ADMIN_EMAIL: ${{ secrets.APP_PUBLISH_EMAIL }}
+          IMPORT_ADMIN_PASSWORD: ${{ secrets.APP_PUBLISH_PASSWORD }}
+          DRIVE_IMPORT_KEY: ${{ secrets.DRIVE_IMPORT_KEY }}
+          MODE: ${{ inputs.apply && '--apply' || '--dry-run' }}
+        run: |
+          set -euo pipefail
+          python -m pip install -q requests
+          python scripts/ops/import_drive_workshops.py --plan "$PLAN" --phase records --ids "$RUNNER_TEMP/ids.json" \
+            --log "$RUNNER_TEMP/records.jsonl" "$MODE" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Seal the ids and the log
+        if: ${{ always() }}
+        env:
+          DRIVE_IMPORT_KEY: ${{ secrets.DRIVE_IMPORT_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sealed"
+          for f in ids.json records.jsonl; do
+            [ -f "$RUNNER_TEMP/$f" ] || continue
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:DRIVE_IMPORT_KEY \
+              -in "$RUNNER_TEMP/$f" -out "$RUNNER_TEMP/sealed/$f.enc"
+          done
+
+      - name: Keep the sealed ids and log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: drive-import-records
+          path: ${{ runner.temp }}/sealed
+          retention-days: 30
+          if-no-files-found: warn
+
+  shards:
+    name: Shard list
+    if: ${{ github.ref == 'refs/heads/main' && inputs.phase != 'records' }}
+    runs-on: ubuntu-26.04
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+    steps:
+      - id: pick
+        env:
+          ONLY: ${{ inputs.only_shards }}
+        run: |
+          set -euo pipefail
+          if [ -n "${ONLY// /}" ]; then
+            list="[$(echo "$ONLY" | tr -d ' ')]"
+          else
+            list="[$(seq -s, 0 $((SHARDS - 1)))]"
+          fi
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+  media:
+    name: Media shard ${{ matrix.shard }}
+    needs: [records, shards]
+    if: ${{ always() && github.ref == 'refs/heads/main' && inputs.phase != 'records' && needs.shards.result == 'success' && needs.records.result != 'failure' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: ${{ fromJSON(needs.shards.outputs.list) }}
+    steps:
+      - name: Make room for the largest videos
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h "$RUNNER_TEMP" | tail -1
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+          check-latest: true
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends ffmpeg
+          python -m pip install -q requests
+
+      - name: Fetch the sealed ids from this run
+        if: ${{ needs.records.result == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: drive-import-records
+          path: ${{ runner.temp }}/sealed
+
+      - name: Fetch the sealed ids from the last records run
+        if: ${{ needs.records.result != 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sealed"
+          for run_id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow ops-import-drive-workshops.yml --limit 30 --json databaseId -q '.[].databaseId'); do
+            [ "$run_id" = "$GITHUB_RUN_ID" ] && continue
+            if gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n drive-import-records -D "$RUNNER_TEMP/sealed" 2>/dev/null \
+              && [ -f "$RUNNER_TEMP/sealed/ids.json.enc" ]; then
+              echo "ids from run $run_id"
+              break
+            fi
+          done
+          ls "$RUNNER_TEMP/sealed"
+
+      - name: Upload this shard
+        env:
+          IMPORT_ADMIN_EMAIL: ${{ secrets.APP_PUBLISH_EMAIL }}
+          IMPORT_ADMIN_PASSWORD: ${{ secrets.APP_PUBLISH_PASSWORD }}
+          DRIVE_IMPORT_KEY: ${{ secrets.DRIVE_IMPORT_KEY }}
+          MODE: ${{ inputs.apply && '--apply' || '--dry-run' }}
+          SHARD: ${{ matrix.shard }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          set -euo pipefail
+          if [ -f "$RUNNER_TEMP/sealed/ids.json.enc" ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:DRIVE_IMPORT_KEY \
+              -in "$RUNNER_TEMP/sealed/ids.json.enc" -out "$RUNNER_TEMP/ids.json"
+          fi
+          python scripts/ops/import_drive_workshops.py --plan "$PLAN" --phase media --ids "$RUNNER_TEMP/ids.json" \
+            --shard "$SHARD" --shards "$SHARDS" --limit "${LIMIT:-0}" --log "$RUNNER_TEMP/media-$SHARD.jsonl" "$MODE" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Seal the log
+        if: ${{ always() }}
+        env:
+          DRIVE_IMPORT_KEY: ${{ secrets.DRIVE_IMPORT_KEY }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sealed-log"
+          if [ -f "$RUNNER_TEMP/media-$SHARD.jsonl" ]; then
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:DRIVE_IMPORT_KEY \
+              -in "$RUNNER_TEMP/media-$SHARD.jsonl" -out "$RUNNER_TEMP/sealed-log/media-$SHARD.jsonl.enc"
+          fi
+
+      - name: Keep the sealed log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: drive-import-media-${{ matrix.shard }}
+          path: ${{ runner.temp }}/sealed-log
+          retention-days: 30
+          if-no-files-found: warn
