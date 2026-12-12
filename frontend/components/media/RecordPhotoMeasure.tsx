@@ -438,7 +438,7 @@ export function RecordPhotoMeasure({
   const referenceReason = reference.ok ? null : reference.reason;
 
   const result: MeasureResult | null = useMemo(() => {
-    if (!allPlaced || !markSigmaPx) return null;
+    if (referenceOnly || !allPlaced || !markSigmaPx) return null;
     const target = { from: marks.tgtA!.point, to: marks.tgtB!.point };
     if (mode === "SCALE") {
       if (!scaleReference.ok) return null;
@@ -460,7 +460,7 @@ export function RecordPhotoMeasure({
       target,
       markSigmaPx
     });
-  }, [allPlaced, markSigmaPx, marks, mode, scaleReference, rectReference]);
+  }, [referenceOnly, allPlaced, markSigmaPx, marks, mode, scaleReference, rectReference]);
 
   const referenceReading: ScaleReading | null = useMemo(() => {
     if (!referenceOnly || !marks.refA?.placed || !marks.refB?.placed || !scaleReference.ok) return null;
