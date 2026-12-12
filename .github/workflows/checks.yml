@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      repeat:
+        description: "Repeat the flaky-test proofs this many times"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -348,6 +353,7 @@ jobs:
           done
           curl -fsS -o /dev/null http://localhost:3000/login || { cat next.log; exit 1; }
           npx playwright test e2e/questionnaire-fr-web.spec.ts e2e/questionnaire-r006-web.spec.ts e2e/questionnaire-session-place.spec.ts e2e/questionnaire-bottom-actions.spec.ts
+          if [ -n "${{ inputs.repeat }}" ]; then npx playwright test e2e/questionnaire-fr-web.spec.ts -g "a researcher is added|scrolls its header under the session header" --repeat-each="${{ inputs.repeat }}"; fi
 
       - name: Keep the screenshots
         if: always()
@@ -717,6 +723,12 @@ jobs:
           status=0
           if ! python -m pytest -rfs --durations=15 "${files[@]}" | tee pytest-db.log; then
             status=1
+          fi
+          if [ -n "${{ inputs.repeat }}" ] && grep -q test_cross_portal_field_voices shard-files.txt; then
+            for i in $(seq 1 "${{ inputs.repeat }}"); do
+              echo "field voices run $i"
+              python -m pytest -q -rfs -p no:randomly tests/test_cross_portal_field_voices.py || status=1
+            done
           fi
           gated=$(grep -E '^SKIPPED .*(_DB_TESTS|_DATABASE_URL|DATABASE_URL naming a running Postgres)' pytest-db.log || :)
           if [ -n "$gated" ]; then
