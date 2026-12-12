@@ -48,10 +48,12 @@ fun learnedDenoiseStep(
     installed: Boolean,
     downloading: Boolean,
     probe: DenoiseProbe?,
+    beneficial: Boolean = LearnedCleanPhoto.BENEFICIAL,
 ): LearnedStep? {
+    if (!beneficial) return null
     val step = learnedStep(offered, installed, downloading) ?: return null
     if (step != LearnedStep.READY) return step
-    return if (LearnedCleanPhoto.offered(probe)) LearnedStep.READY else null
+    return if (LearnedCleanPhoto.offered(probe, beneficial)) LearnedStep.READY else null
 }
 
 fun learnedProgress(received: Long, total: Long): Float =

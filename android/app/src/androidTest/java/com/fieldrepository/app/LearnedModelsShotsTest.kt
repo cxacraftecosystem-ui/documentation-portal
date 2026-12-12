@@ -102,7 +102,7 @@ class LearnedModelsShotsTest {
 
     private fun denoise(installed: Boolean, downloading: Boolean, received: Long = 0L): TraceLearned {
         val model = IMAGE_MODEL_NAFNET
-        val step = learnedDenoiseStep(model.artifactId in offered, installed, downloading, probe)!!
+        val step = learnedDenoiseStep(model.artifactId in offered, installed, downloading, probe, beneficial = true)!!
         return TraceLearned(step, model.file.bytes, received)
     }
 
@@ -175,7 +175,9 @@ class LearnedModelsShotsTest {
         }
     }
 
-    @Test fun edgesPhone() = edgeStates("edges-phone", 390, 844, 2f, listOf(download, downloading))
+    @Test fun edgesPhone() = edgeStates("edges-phone", 390, 844, 2f, listOf(download))
+
+    @Test fun edgesDownloadingPhone() = edgeStates("edges-downloading-phone", 390, 844, 2f, listOf(downloading))
 
     @Test fun edgesReadyPhone() = edgeStates("edges-ready-phone", 390, 844, 2f, listOf(ready))
 

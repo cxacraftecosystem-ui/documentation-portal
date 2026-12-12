@@ -106,17 +106,19 @@ class LearnedModelsTest {
         val quick = DenoiseProbe(12, 800.0, 9_600.0, budget)
         val slow = DenoiseProbe(40, 900.0, 36_000.0, budget)
         assertEquals(30_000L, LearnedCleanPhoto.BUDGET_MS)
-        assertEquals(LearnedStep.READY, learnedDenoiseStep(offered = true, installed = true, downloading = false, probe = quick))
-        assertNull(learnedDenoiseStep(offered = true, installed = true, downloading = false, probe = slow))
-        assertNull(learnedDenoiseStep(offered = true, installed = true, downloading = false, probe = null))
-        assertEquals(LearnedStep.DOWNLOAD, learnedDenoiseStep(offered = true, installed = false, downloading = false, probe = null))
+        assertEquals(LearnedStep.READY, learnedDenoiseStep(offered = true, installed = true, downloading = false, probe = quick, beneficial = true))
+        assertNull(learnedDenoiseStep(offered = true, installed = true, downloading = false, probe = quick))
+        assertNull(learnedDenoiseStep(offered = true, installed = true, downloading = false, probe = slow, beneficial = true))
+        assertNull(learnedDenoiseStep(offered = true, installed = true, downloading = false, probe = null, beneficial = true))
+        assertEquals(LearnedStep.DOWNLOAD, learnedDenoiseStep(offered = true, installed = false, downloading = false, probe = null, beneficial = true))
+        assertNull(learnedDenoiseStep(offered = true, installed = false, downloading = false, probe = null))
         assertEquals("About 10 s for this photo", learnedDenoiseEstimate(quick))
     }
 
     @Test
     fun theEdgeChoiceNamesItsSizeUntilItIsHere() {
-        assertEquals("Learned edges · 255 kB", learnedEdgeChipLabel(TraceLearned(LearnedStep.DOWNLOAD, IMAGE_MODEL_TEED.file.bytes)))
-        assertEquals("Learned edges", learnedEdgeChipLabel(TraceLearned(LearnedStep.READY, IMAGE_MODEL_TEED.file.bytes)))
+        assertEquals("Learned (motifs; weaker on texture) · 255 kB", learnedEdgeChipLabel(TraceLearned(LearnedStep.DOWNLOAD, IMAGE_MODEL_TEED.file.bytes)))
+        assertEquals("Learned (motifs; weaker on texture)", learnedEdgeChipLabel(TraceLearned(LearnedStep.READY, IMAGE_MODEL_TEED.file.bytes)))
         assertEquals(
             mapOf("edge.engine" to TraceValue.Choice("MODEL"), "edge.modelId" to TraceValue.Choice(teed)),
             learnedEdgePatch(),
