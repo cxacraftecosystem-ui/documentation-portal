@@ -41,7 +41,7 @@ object PreviewCache {
     fun clear(): Job? {
         PreviewFiles.invalidate()
         val base = root ?: return null
-        return AppScope.io.launch(Dispatchers.IO) { runCatching { PreviewFiles.clear(base) } }
+        return AppScope.io.launch(Dispatchers.IO) { val _ = runCatching { PreviewFiles.clear(base) } }
     }
 }
 

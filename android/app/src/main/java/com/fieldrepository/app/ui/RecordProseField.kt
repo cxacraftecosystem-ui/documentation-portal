@@ -129,8 +129,8 @@ internal fun RecordDictationButton(
     )
 
     fun release() {
-        runCatching { recognizer?.stopListening() }
-        runCatching { recognizer?.destroy() }
+        val _ = runCatching { recognizer?.stopListening() }
+        val _ = runCatching { recognizer?.destroy() }
         recognizer = null
         state = RecordDictationState.IDLE
     }
@@ -285,8 +285,8 @@ internal fun RecordDictationButton(
 
     DisposableEffect(Unit) {
         onDispose {
-            runCatching { recognizer?.cancel() }
-            runCatching { recognizer?.destroy() }
+            val _ = runCatching { recognizer?.cancel() }
+            val _ = runCatching { recognizer?.destroy() }
         }
     }
 
@@ -295,8 +295,9 @@ internal fun RecordDictationButton(
             enabled = enabled,
             onClick = {
                 when (state) {
-                    RecordDictationState.LISTENING, RecordDictationState.WORKING ->
-                        runCatching { recognizer?.stopListening() }
+                    RecordDictationState.LISTENING, RecordDictationState.WORKING -> {
+                        val _ = runCatching { recognizer?.stopListening() }
+                    }
                     RecordDictationState.IDLE -> {
                         if (hasPermission(context, Manifest.permission.RECORD_AUDIO)) {
                             beginWalk()

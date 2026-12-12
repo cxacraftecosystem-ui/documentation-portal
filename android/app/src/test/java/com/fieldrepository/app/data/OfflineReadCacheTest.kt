@@ -57,7 +57,7 @@ class OfflineReadCacheTest {
 
     @After
     fun cleanUp() {
-        runCatching { server.stop(0) }
+        val _ = runCatching { server.stop(0) }
         runBlocking { OfflineReadCache.clear().join() }
         client.dispatcher.executorService.shutdown()
         client.connectionPool.evictAll()

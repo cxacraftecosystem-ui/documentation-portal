@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -565,16 +566,15 @@ fun AppSearchPanel(
                         )
                     }
                     BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
+                        state = rememberSyncedTextFieldState(query) { query = it },
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = {
+                        onKeyboardAction = {
                             saveRecent(query)
                             keyboard?.hide()
-                        }),
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(focus)

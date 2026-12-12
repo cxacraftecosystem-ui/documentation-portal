@@ -65,12 +65,12 @@ class LegacyRecordingService : Service() {
         private const val NOTIFICATION_ID = 7302
 
         fun start(context: Context) {
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, LegacyRecordingService::class.java)) }
+            val _ = runCatching { ContextCompat.startForegroundService(context, Intent(context, LegacyRecordingService::class.java)) }
         }
 
         fun stop(context: Context) {
             if (LegacyTake.active) return
-            runCatching { context.stopService(Intent(context, LegacyRecordingService::class.java)) }
+            val _ = runCatching { context.stopService(Intent(context, LegacyRecordingService::class.java)) }
         }
 
         private fun ensureChannel(context: Context) {

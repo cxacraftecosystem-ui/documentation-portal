@@ -118,7 +118,7 @@ suspend fun traceSaveExport(
             )
         }
     } finally {
-        runCatching { tmp.delete() }
+        val _ = runCatching { tmp.delete() }
     }
 }
 

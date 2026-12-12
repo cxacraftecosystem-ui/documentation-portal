@@ -186,7 +186,7 @@ object NotificationStore {
         }
 
     fun forget(context: Context, userId: String) {
-        runCatching { file(context, userId).delete() }
+        val _ = runCatching { file(context, userId).delete() }
     }
 }
 
@@ -299,7 +299,7 @@ object LocalAlerts {
     @android.annotation.SuppressLint("MissingPermission")
     fun post(context: Context, alerts: List<AppNotificationDto>) {
         if (alerts.isEmpty() || !permitted(context)) return
-        runCatching {
+        val _ = runCatching {
             ensureChannel(context)
             val manager = NotificationManagerCompat.from(context)
             val tap = openIntent(context)
@@ -331,7 +331,7 @@ object LocalAlerts {
     }
 
     fun cancelAll(context: Context) {
-        runCatching {
+        val _ = runCatching {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             manager.activeNotifications
                 .filter { it.notification.channelId == CHANNEL_ID }

@@ -267,7 +267,7 @@ fun FormsTab(
                     else {
                         message = FormsCopy.BUNDLE_ADDED
                         OutboxSyncWorker.schedule(context)
-                        if (ConnectivityObserver.isOnline(context)) runCatching { v2.sync() }
+                        if (ConnectivityObserver.isOnline(context)) { val _ = runCatching { v2.sync() } }
                         refresh++
                     }
                 }

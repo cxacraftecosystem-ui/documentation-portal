@@ -118,12 +118,12 @@ class QuestionnaireContractTest {
             val listed = json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(String.serializer()), codes)
             assertEquals(listed.toSet(), QErrorCodes.ALL.toSet())
         }
-        (root["Session"] as? JsonObject)?.let { json.decodeFromJsonElement(QSession.serializer(), it) }
+        (root["Session"] as? JsonObject)?.let { val _ = json.decodeFromJsonElement(QSession.serializer(), it) }
         (root["examples"] as? JsonObject)?.let { examples ->
             (examples["Session"] as? JsonObject)?.let { assertEquals(it["recordBy"]?.let { v -> json.decodeFromJsonElement(String.serializer(), v) }, json.decodeFromJsonElement(QSession.serializer(), it).recordBy) }
             (examples["SessionCreate"] as? JsonObject)?.let { assertEquals(RecordBy.SECTION.wire, json.decodeFromJsonElement(QSessionCreate.serializer(), it).recordBy) }
             (examples["SessionPatch"] as? JsonObject)?.let { assertEquals(RecordBy.QUESTION.wire, json.decodeFromJsonElement(QSessionPatch.serializer(), it).recordBy) }
         }
-        (root["Recording"] as? JsonObject)?.let { json.decodeFromJsonElement(QRecording.serializer(), it) }
+        (root["Recording"] as? JsonObject)?.let { val _ = json.decodeFromJsonElement(QRecording.serializer(), it) }
     }
 }

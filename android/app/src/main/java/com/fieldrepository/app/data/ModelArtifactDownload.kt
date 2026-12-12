@@ -84,7 +84,7 @@ suspend fun fetchResumable(
 
     val acceptsRanges = onDisk > 0L && serverAcceptsRanges(client, url)
     val askedFrom = resumeStartFrom(onDisk, expectedBytes, acceptsRanges)
-    if (askedFrom == 0L) runCatching { part.delete() }
+    if (askedFrom == 0L) { val _ = runCatching { part.delete() } }
 
     val builder = Request.Builder().url(url).get()
     if (askedFrom > 0L) builder.header("Range", "bytes=$askedFrom-")
@@ -151,18 +151,18 @@ class ImageModelStore(private val root: File) {
         if (!part.isFile || part.length() != model.file.bytes ||
             verifyModelDigest(model.file.sha256, sha256OfFile(part)) != ModelDigestVerification.VERIFIED
         ) {
-            runCatching { part.delete() }
+            val _ = runCatching { part.delete() }
             return ImageModelInstallOutcome.DIGEST_MISMATCH
         }
         val out = fileFor(model)
-        runCatching { out.delete() }
+        val _ = runCatching { out.delete() }
         check(part.renameTo(out)) { "the verified file could not be moved into place" }
         return ImageModelInstallOutcome.INSTALLED
     }
 
     fun remove(model: ImageModel) {
-        runCatching { fileFor(model).delete() }
-        runCatching { partFor(model).delete() }
+        val _ = runCatching { fileFor(model).delete() }
+        val _ = runCatching { partFor(model).delete() }
     }
 
     suspend fun install(

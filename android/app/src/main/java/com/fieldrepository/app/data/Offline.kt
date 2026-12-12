@@ -304,7 +304,7 @@ object OfflineOutbox {
             }
             true
         }
-        dropped?.media?.forEach { runCatching { File(it.localPath).delete() } }
+        dropped?.media?.forEach { val _ = runCatching { File(it.localPath).delete() } }
         ok
     }
 
@@ -315,7 +315,7 @@ object OfflineOutbox {
             write(context, current.filterNot { it.id == entryId })
             found
         } ?: return@withContext false
-        entry.media.forEach { runCatching { File(it.localPath).delete() } }
+        entry.media.forEach { val _ = runCatching { File(it.localPath).delete() } }
         true
     }
 
@@ -372,7 +372,7 @@ object OfflineOutbox {
 
     suspend fun remove(context: Context, entry: PendingEntry) = withContext(Dispatchers.IO) {
         mutex.withLock { write(context, read(context).filterNot { it.id == entry.id }) }
-        entry.media.forEach { runCatching { File(it.localPath).delete() } }
+        entry.media.forEach { val _ = runCatching { File(it.localPath).delete() } }
     }
 
     fun stageMedia(

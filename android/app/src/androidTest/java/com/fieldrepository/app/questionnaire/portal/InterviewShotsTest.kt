@@ -33,6 +33,7 @@ import com.fieldrepository.app.questionnaire.ui.QuestionnaireV2Nav
 import com.fieldrepository.app.ui.FieldRepositoryTheme
 import com.fieldrepository.app.ui.LocalMayDelete
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -159,6 +160,10 @@ class InterviewShotsTest {
 
     private fun openSection(code: String, title: String) {
         compose.waitUntil(30_000) { compose.onAllNodes(hasText(title, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        val before = node(title).fetchSemanticsNode().boundsInRoot.top
+        compose.waitUntil(30_000) { compose.onAllNodes(hasTestTag("questionnaire.person"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        assertEquals("section $code moved when the session detail landed", before, node(title).fetchSemanticsNode().boundsInRoot.top, 0.5f)
         node(title).performClick()
         compose.waitForIdle()
         waitFor(t("closeSection"))

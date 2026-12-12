@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SliderState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Slider
@@ -200,7 +201,7 @@ private fun RecordingPlayer(uri: Uri, modifier: Modifier, expand: AudioExpand?) 
 
     val player = remember {
         MediaPlayer().apply {
-            runCatching {
+            val _ = runCatching {
                 setDataSource(context, uri)
                 setOnPreparedListener {
                     durationMs = it.duration.coerceAtLeast(0)
@@ -216,11 +217,11 @@ private fun RecordingPlayer(uri: Uri, modifier: Modifier, expand: AudioExpand?) 
         }
     }
     DisposableEffect(Unit) {
-        onDispose { runCatching { player.release() } }
+        onDispose { val _ = runCatching { player.release() } }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (playing) {
-            runCatching { player.pause() }
+            val _ = runCatching { player.pause() }
             playing = false
         }
     }
@@ -255,12 +256,15 @@ private fun RecordingPlayer(uri: Uri, modifier: Modifier, expand: AudioExpand?) 
             )
         }
         Column(modifier = Modifier.weight(1f)) {
+            val played = if (durationMs > 0) positionMs.toFloat() / durationMs else 0f
+            val seekState = remember { SliderState(value = played) }
+            seekState.value = played
             Slider(
-                value = if (durationMs > 0) positionMs.toFloat() / durationMs else 0f,
+                state = seekState,
                 onValueChange = { fraction ->
                     val target = (fraction * durationMs).toInt()
                     positionMs = target
-                    runCatching { player.seekTo(target) }
+                    val _ = runCatching { player.seekTo(target) }
                 },
                 enabled = ready && durationMs > 0,
                 colors = FieldProgressDefaults.sliderColors()
@@ -272,7 +276,7 @@ private fun RecordingPlayer(uri: Uri, modifier: Modifier, expand: AudioExpand?) 
                 val at = runCatching { player.currentPosition }.getOrDefault(positionMs)
                 val was = playing
                 if (playing) {
-                    runCatching { player.pause() }
+                    val _ = runCatching { player.pause() }
                     playing = false
                 }
                 positionMs = at
@@ -294,9 +298,9 @@ private fun RecordingPlayer(uri: Uri, modifier: Modifier, expand: AudioExpand?) 
             handoff = null
             val target = back.positionMs.coerceIn(0L, if (durationMs > 0) durationMs.toLong() else Long.MAX_VALUE).toInt()
             positionMs = target
-            runCatching { player.seekTo(target) }
+            val _ = runCatching { player.seekTo(target) }
             if (back.playing && ready) {
-                runCatching { player.start() }
+                val _ = runCatching { player.start() }
                 playing = true
             }
         }

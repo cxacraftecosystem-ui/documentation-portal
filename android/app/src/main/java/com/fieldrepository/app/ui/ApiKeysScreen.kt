@@ -59,7 +59,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.fieldrepository.app.data.FieldRepository
 import com.fieldrepository.app.data.ManagedSecretDto
@@ -723,16 +722,15 @@ private fun ApiKeyEditPanel(secret: ManagedSecretDto, state: ApiKeysState, busy:
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onPrimaryContainer
         )
-        OutlinedTextField(
+        PasswordField(
             value = state.draft,
             onValueChange = state::onDraftChange,
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            revealed = false,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done
             ),
-            keyboardActions = KeyboardActions(onDone = { state.save(secret) }),
+            onKeyboardAction = { state.save(secret) },
             placeholder = {
                 Text(
                     "Paste the key",

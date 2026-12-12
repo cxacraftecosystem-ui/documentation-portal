@@ -118,7 +118,7 @@ private fun cameraBlocked(context: Context): Boolean {
 }
 
 private fun Context.openAppSettings() {
-    runCatching {
+    val _ = runCatching {
         startActivity(
             Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -161,7 +161,7 @@ private class CardQrReader : AutoCloseable {
     }
 
     override fun close() {
-        runCatching { scanner?.close() }
+        val _ = runCatching { scanner?.close() }
     }
 }
 
@@ -386,8 +386,8 @@ private fun CardCameraPreview(reader: CardQrReader, onText: (String) -> Unit, on
     }
     DisposableEffect(Unit) {
         onDispose {
-            runCatching { providerHolder.value?.unbindAll() }
-            runCatching { executor.shutdown() }
+            val _ = runCatching { providerHolder.value?.unbindAll() }
+            val _ = runCatching { executor.shutdown() }
         }
     }
     surfaceRequest?.let { request -> CameraXViewfinder(surfaceRequest = request, modifier = Modifier.fillMaxSize()) }

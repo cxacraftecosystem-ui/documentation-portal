@@ -43,7 +43,7 @@ fun HeldForAnotherAccountPrompt(signedInUserId: String?) {
                 onClick = {
                     held = 0
                     scope.launch {
-                        runCatching { QuestionnaireV2.get(app).discardConsentsHeldForAnotherAccount() }
+                        val _ = runCatching { QuestionnaireV2.get(app).discardConsentsHeldForAnotherAccount() }
                     }
                 }
             ) { Text("Discard") }

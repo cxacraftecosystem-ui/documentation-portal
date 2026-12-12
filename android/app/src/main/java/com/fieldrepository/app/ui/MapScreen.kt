@@ -919,7 +919,7 @@ private fun IndiaMapCanvas(
                         ". Places are listed below."
                 }
                 .testTag("places-map")
-                .mapZoomGestures(zoom, Size(frame.widthPx, frame.heightPx), reducedMotion) { tap -> onTap.value(tap) }
+                .mapZoomGestures(zoom, Size(frame.widthPx, frame.heightPx), reducedMotion) { tap -> val _ = onTap.value(tap) }
         ) {
             val zoomScale = zoom.scale
             val residual = frame.contentWidth * zoomScale / bucketScale

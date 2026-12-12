@@ -42,7 +42,7 @@ internal object KeepShootingSetting {
         runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, true) }.getOrDefault(true)
 
     fun write(context: Context, on: Boolean) {
-        runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply() }
+        val _ = runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply() }
     }
 }
 
@@ -71,7 +71,7 @@ fun rememberKeepShootingCamera(
         val uri = pending?.let(Uri::parse)
         pending = null
         val ok = success && uri != null
-        if (ok) shot(uri!!)
+        if (ok) shot(uri)
         when (val step = keepShootingStep(ok, KeepShootingSetting.read(context), taken)) {
             KeepShootingStep.Again -> {
                 taken += 1

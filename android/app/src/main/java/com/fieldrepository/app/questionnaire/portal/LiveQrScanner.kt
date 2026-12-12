@@ -60,14 +60,14 @@ fun LiveQrScanner(
                     }
                 }
             }
-            runCatching {
+            val _ = runCatching {
                 p.unbindAll()
                 p.bindToLifecycle(lifecycle, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
             }
         }, ContextCompat.getMainExecutor(context))
         onDispose {
             disposed = true
-            runCatching { provider?.unbindAll() }
+            val _ = runCatching { provider?.unbindAll() }
             analysisThread.shutdown()
         }
     }
