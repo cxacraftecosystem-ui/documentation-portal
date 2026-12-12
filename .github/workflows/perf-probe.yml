@@ -1,0 +1,72 @@
+name: Perf probe (temporary, read-only)
+
+on:
+  push:
+    branches: [perf-probe-tmp]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-probe
+  cancel-in-progress: false
+
+env:
+  GATE_PORTAL: fieldRepository
+  GATE_API: https://d2b34i3e92al6i.cloudfront.net
+  GATE_WEB: https://field-repository.vercel.app
+  PERF_ROUTES: "/dashboard /workshops /artisans /crafts /media /search?q=craft /data /questionnaire /questionnaire/inbox /map /notifications /products /settings"
+  PERF_DETAILS: "/workshops/ /artisans/ /crafts/ /media/"
+  PERF_DERIVED: ""
+
+jobs:
+  probe:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Public timings from a US runner
+        run: |
+          set -u
+          mkdir -p "$RUNNER_TEMP/perf"
+          f="$RUNNER_TEMP/perf/curl-us.txt"
+          for u in "$GATE_API/health" "$GATE_API/health/ready" "$GATE_API/api/auth/me" "$GATE_WEB/api/auth/me" "$GATE_WEB/login" "$GATE_WEB/" "$GATE_WEB/dashboard"; do
+            for i in $(seq 1 10); do
+              curl -s -o /dev/null --compressed -w "$u %{http_code} %{time_namelookup} %{time_connect} %{time_appconnect} %{time_starttransfer} %{time_total} %{size_download}\n" "$u" >> "$f"
+            done
+          done
+          ping -c 5 -W 2 d2b34i3e92al6i.cloudfront.net >> "$f" 2>&1 || true
+          wc -l "$f"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/package.json
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install the web dependencies and Chromium
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          npm install --global npm@12
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Signed-in probe
+        working-directory: frontend
+        env:
+          GATE_EMAIL: ${{ secrets.APP_PUBLISH_EMAIL }}
+          GATE_PASSWORD: ${{ secrets.APP_PUBLISH_PASSWORD }}
+          GATE_OUT: ${{ runner.temp }}/perf
+        run: npx playwright test -c playwright.release-gate.config.ts release-gate/perf-probe.spec.ts --trace off --reporter=line
+
+      - name: Keep the numbers
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-probe-field
+          path: |
+            ${{ runner.temp }}/perf/perf-*.json
+            ${{ runner.temp }}/perf/curl-us.txt
+          retention-days: 3
