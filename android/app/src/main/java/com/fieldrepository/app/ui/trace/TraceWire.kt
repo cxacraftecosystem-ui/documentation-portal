@@ -137,6 +137,7 @@ class TraceDecoded(
     val appliedParams: TraceValues,
     val autoSubjectId: String,
     val suggestedStyleId: String,
+    val rectified: Boolean = false,
 )
 
 fun traceArgbRowToRgba(pixels: IntArray, width: Int, out: ByteArray, rowStart: Int) {

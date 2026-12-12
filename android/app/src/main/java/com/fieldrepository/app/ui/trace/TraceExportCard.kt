@@ -18,6 +18,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import com.fieldrepository.app.data.ExportScale
 import com.fieldrepository.app.ui.FieldCircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -66,6 +71,9 @@ fun TraceExportCard(
     modifier: Modifier = Modifier,
     onBackgroundChange: ((white: Boolean) -> Unit)? = null,
     onNeedFullResolution: (() -> Unit)? = null,
+    mmPerPx: Double? = null,
+    scaleSet: Boolean = false,
+    onSetScale: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -107,6 +115,14 @@ fun TraceExportCard(
             "$TRACE_EXPORT_FORMAT_COUNT formats of the same drawing.",
             color = MaterialTheme.field.muted,
             style = MaterialTheme.typography.bodySmall,
+        )
+
+        TraceExportSizeRow(
+            label = ExportScale.exportSizeLabel(documentWidth.toDouble(), documentHeight.toDouble(), mmPerPx),
+            scaled = mmPerPx != null,
+            scaleSet = scaleSet,
+            busy = busy,
+            onSetScale = onSetScale,
         )
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -229,6 +245,7 @@ fun TraceExportCard(
                                     shapeCount = shapeCount,
                                     nodeCount = nodeCount,
                                     frameNote = frameNote,
+                                    mmPerPx = mmPerPx,
                                 )
                             }
                                 .onSuccess { outcome ->
@@ -346,6 +363,56 @@ sealed class TraceWriteOutcome {
     class Refused(val reason: String) : TraceWriteOutcome()
 }
 
+@Composable
+private fun TraceExportSizeRow(
+    label: String,
+    scaled: Boolean,
+    scaleSet: Boolean,
+    busy: Boolean,
+    onSetScale: (() -> Unit)?,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("trace-export-size-card"),
+    ) {
+        Icon(
+            Icons.Filled.Straighten,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                "Export size",
+                color = MaterialTheme.field.muted,
+                style = MaterialTheme.typography.labelMedium,
+            )
+            Text(
+                label,
+                display = true,
+                color = if (scaled) MaterialTheme.colorScheme.onSurface else MaterialTheme.field.muted,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+                modifier = Modifier.testTag("trace-export-size"),
+            )
+        }
+        if (onSetScale != null) {
+            OutlinedButton(
+                onClick = { if (!busy) onSetScale() },
+                enabled = !busy,
+                modifier = Modifier.heightIn48(),
+            ) {
+                Text(if (scaleSet) "Change scale" else "Set scale", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
 private suspend fun traceWriteExport(
     context: Context,
     exporter: TraceEngineExporter,
@@ -360,12 +427,20 @@ private suspend fun traceWriteExport(
     shapeCount: Int,
     nodeCount: Int,
     frameNote: String,
+    mmPerPx: Double?,
 ): TraceWriteOutcome {
     var note = ""
     val bytes: ByteArray = when (plan) {
         is TraceExportPlan.Refused -> return TraceWriteOutcome.Refused(plan.reason)
 
-        is TraceExportPlan.FromTraceSvg -> traceSvg.toByteArray(Charsets.UTF_8)
+        is TraceExportPlan.FromTraceSvg -> {
+            val scaled = if (mmPerPx != null && geometry != null) {
+                traceScaledSvg(geometry, documentWidth, documentHeight, documentBackground, mmPerPx)
+            } else {
+                traceSvg
+            }
+            scaled.toByteArray(Charsets.UTF_8)
+        }
 
         is TraceExportPlan.FromPlatformRaster -> {
             val handle = geometry
@@ -399,6 +474,7 @@ private suspend fun traceWriteExport(
                         nodeCount = nodeCount,
                         frameNote = frameNote,
                     ),
+                    mmPerPx = mmPerPx,
                 )
             )
             when (outcome) {
