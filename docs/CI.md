@@ -383,8 +383,8 @@ arrangement the TypeScript team documents for 7.0 ("Running side-by-side with Ty
 | `"typescript": "npm:@typescript/typescript6@^6.0.2"` | TypeScript 6.0 (6.0.3, through that wrapper's `@typescript/old` dependency) | the `tsc6` binary, and `require("typescript")`: the JavaScript compiler API | `next build`'s type check, which runs `tsc6`; typescript-eslint inside `npm run lint`; the two specs that parse source with the API (`e2e/trace-frame-geometry-unit.spec.ts`, `e2e/trace-frame-panel.spec.ts`) |
 
 **Why not TypeScript 7 alone.** 7.0 ships no JavaScript compiler API: `require("typescript")` on
-7.0.2 returns `{ version, versionMajorMinor }` and nothing else. typescript-eslint 8.71.1, the newest,
-declares `typescript >=4.8.4 <6.1.0`. Measured with a plain `typescript@7.0.2` and
+7.0.2 returns `{ version, versionMajorMinor }` and nothing else. typescript-eslint 8.75.0, the newest
+on 2026-12-12, and eslint-config-next 16.5.1 both declare `typescript >=4.8.4 <6.1.0`. Measured with a plain `typescript@7.0.2` and
 eslint-config-next 16.4.0: `npm install` succeeds with the peer range reported invalid, and then
 every lint stops with `typescript-eslint does not support TS 7.0`, pointing at this setup and at
 typescript-eslint#10940, which tracks support for 7.1 and later. The two specs call
