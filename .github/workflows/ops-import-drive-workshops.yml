@@ -8,9 +8,9 @@ on:
         type: boolean
         default: false
       phase:
-        description: "records, media, or both"
+        description: "records, media, approve, or both (records, media, then approve)"
         type: choice
-        options: [both, records, media]
+        options: [both, records, media, approve]
         default: both
       limit:
         description: "Upload at most this many files per shard (0 uploads every file)"
@@ -36,7 +36,7 @@ env:
 jobs:
   records:
     name: Records
-    if: ${{ github.ref == 'refs/heads/main' && inputs.phase != 'media' }}
+    if: ${{ github.ref == 'refs/heads/main' && (inputs.phase == 'both' || inputs.phase == 'records') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
@@ -85,7 +85,7 @@ jobs:
 
   shards:
     name: Shard list
-    if: ${{ github.ref == 'refs/heads/main' && inputs.phase != 'records' }}
+    if: ${{ github.ref == 'refs/heads/main' && (inputs.phase == 'both' || inputs.phase == 'media') }}
     runs-on: ubuntu-26.04
     outputs:
       list: ${{ steps.pick.outputs.list }}
@@ -105,7 +105,7 @@ jobs:
   media:
     name: Media shard ${{ matrix.shard }}
     needs: [records, shards]
-    if: ${{ always() && github.ref == 'refs/heads/main' && inputs.phase != 'records' && needs.shards.result == 'success' && needs.records.result != 'failure' }}
+    if: ${{ always() && github.ref == 'refs/heads/main' && (inputs.phase == 'both' || inputs.phase == 'media') && needs.shards.result == 'success' && needs.records.result != 'failure' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 350
     strategy:
@@ -196,3 +196,30 @@ jobs:
           path: ${{ runner.temp }}/sealed-log
           retention-days: 30
           if-no-files-found: warn
+
+  approve:
+    name: Approve the imported files as Master Admin
+    needs: [media]
+    if: ${{ always() && github.ref == 'refs/heads/main' && (inputs.phase == 'both' || inputs.phase == 'media' || inputs.phase == 'approve') && needs.media.result != 'cancelled' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+          check-latest: true
+
+      - name: Approve every imported file still pending
+        env:
+          IMPORT_ADMIN_EMAIL: ${{ secrets.APP_PUBLISH_EMAIL }}
+          IMPORT_ADMIN_PASSWORD: ${{ secrets.APP_PUBLISH_PASSWORD }}
+          DRIVE_IMPORT_KEY: ${{ secrets.DRIVE_IMPORT_KEY }}
+          MODE: ${{ inputs.apply && '--apply' || '--dry-run' }}
+        run: |
+          set -euo pipefail
+          python -m pip install -q requests
+          python scripts/ops/import_drive_workshops.py --plan "$PLAN" --phase approve --log "$RUNNER_TEMP/approve.jsonl" "$MODE" | tee -a "$GITHUB_STEP_SUMMARY"

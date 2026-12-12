@@ -360,8 +360,8 @@ def transcode(src: Path, dest: Path, log: Log, drive_id: str) -> None:
     raise Refused(f"could not bring {drive_id} under the ceiling")
 
 
-def already_imported(api: Api, log: Log) -> set[str]:
-    done: set[str] = set()
+def imported_media(api: Api) -> list[dict]:
+    found: list[dict] = []
     page = 1
     while True:
         status, payload = api.call(
@@ -373,12 +373,45 @@ def already_imported(api: Api, log: Log) -> set[str]:
         for row in items:
             meta = row.get("extraMetadata") or {}
             if isinstance(meta, dict) and meta.get("source") == SOURCE and meta.get("importKey"):
-                done.add(meta["importKey"])
+                found.append(row)
         if len(items) < 100:
             break
         page += 1
+    return found
+
+
+def already_imported(api: Api, log: Log) -> set[str]:
+    done = {row["extraMetadata"]["importKey"] for row in imported_media(api)}
     log("already-imported", count=len(done))
     return done
+
+
+def approve_phase(api: Api, args: argparse.Namespace, log: Log) -> int:
+    if str(api.user.get("role") or "") != "MASTER_ADMIN":
+        raise Refused("imported files are approved by the Master Admin only")
+    pending = [row["id"] for row in imported_media(api) if str(row.get("status") or "").upper() == "PENDING"]
+    log.say(f"{len(pending)} imported files are pending review")
+    if not args.apply:
+        log("would-approve", count=len(pending))
+        return 0
+    failures = 0
+    for start in range(0, len(pending), 200):
+        batch = pending[start:start + 200]
+        status, payload = api.call("POST", "/api/review/bulk-approve", {
+            "items": [{"recordType": "media", "id": media_id} for media_id in batch],
+            "notes": "Imported from the workshop Google Drive folders; approved by the Master Admin.",
+        })
+        if status != 200 or not isinstance(payload, dict):
+            failures += len(batch)
+            log("approve-failed", status=status, count=len(batch), error=safe_error(payload))
+            continue
+        failures += int(payload.get("failed") or 0)
+        log("approved", count=int(payload.get("approved") or 0), failed=int(payload.get("failed") or 0))
+        for result in payload.get("results") or []:
+            if result.get("outcome") != "APPROVED":
+                log("approve-refused", id=result.get("id"), detail=safe_error({"detail": result.get("detail")}))
+    log.say(f"approved {len(pending) - failures} of {len(pending)}")
+    return failures
 
 
 def import_key(item: dict) -> str:
@@ -505,8 +538,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Bring the workshop Google Drive folders into the Field Repository, through its own API.")
     parser.add_argument("--api", default=os.environ.get("IMPORT_API_BASE", DEFAULT_API))
     parser.add_argument("--plan", type=Path, required=True)
-    parser.add_argument("--phase", choices=("records", "media"), required=True)
-    parser.add_argument("--ids", type=Path, required=True)
+    parser.add_argument("--phase", choices=("records", "media", "approve"), required=True)
+    parser.add_argument("--ids", type=Path, default=Path("ids.json"))
     parser.add_argument("--shard", type=int, default=0)
     parser.add_argument("--shards", type=int, default=1)
     parser.add_argument("--log", type=Path, default=None)
@@ -526,6 +559,8 @@ def main() -> int:
         if args.phase == "records":
             Records(api, plan, ids, args.apply, log).run()
             args.ids.write_text(json.dumps(ids, indent=1, sort_keys=True), encoding="utf-8")
+        elif args.phase == "approve":
+            failures = approve_phase(api, args, log)
         else:
             failures = media_phase(api, plan, ids, args, log)
     except Refused as exc:
