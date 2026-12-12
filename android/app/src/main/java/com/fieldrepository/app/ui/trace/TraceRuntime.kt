@@ -102,6 +102,7 @@ fun traceGeometryOf(doc: VecDocument): TraceGeometry {
     val coordStarts = IntArray(shapes.size + 1)
     val closed = ByteArray(shapes.size)
     val styleIndex = IntArray(shapes.size)
+    val runStart = IntArray(shapes.size)
     val styleTable = ArrayList<TraceStyle>()
     val styleKeys = LinkedHashMap<VecStyle, Int>()
 
@@ -112,6 +113,7 @@ fun traceGeometryOf(doc: VecDocument): TraceGeometry {
         verbStarts[s] = v
         coordStarts[s] = c
         closed[s] = if (shape.path.closed) 1 else 0
+        runStart[s] = if (s > 0 && shape.path.id.isNotEmpty() && shapes[s - 1].path.id == shape.path.id) runStart[s - 1] else s
 
         styleIndex[s] = styleKeys.getOrPut(shape.style) {
             styleTable.add(traceStyleOf(shape.style))
@@ -159,6 +161,7 @@ fun traceGeometryOf(doc: VecDocument): TraceGeometry {
         closed = closed,
         styleTable = styleTable,
         styleIndex = styleIndex,
+        runStart = runStart,
     )
 }
 

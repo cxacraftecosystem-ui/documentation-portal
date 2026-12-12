@@ -283,8 +283,12 @@ test.describe("inactiveReason, whose every arm was read off engine/pipeline.ts",
 
     const steady = applyParamPatch(defaults, { output: { modulateWidth: false } }, sanitizeTraceParams);
     const varying = applyParamPatch(defaults, { output: { modulateWidth: true } }, sanitizeTraceParams);
-    expect(inactiveReason("output.widthScale", steady)).toContain("Vary width");
+    expect(inactiveReason("output.widthScale", steady)).toContain("Pen pressure");
     expect(inactiveReason("output.widthScale", varying)).toBeNull();
+    expect(inactiveReason("output.modulateWidth", varying)).toBeNull();
+    const outlined = choose(varying, "output.vectorMode", "OUTLINE");
+    expect(inactiveReason("output.modulateWidth", outlined)).toContain("Outline mode");
+    expect(inactiveReason("output.widthScale", outlined)).toContain("Outline mode");
   });
 
   test("pruning reports BOTH conditions that can make it inert", () => {
@@ -298,6 +302,17 @@ test.describe("inactiveReason, whose every arm was read off engine/pipeline.ts",
     );
     expect(inactiveReason("cleanup.pruneSpurs", outline)).toContain("Outline mode");
     expect(inactiveReason("cleanup.skeletonize", outline)).toContain("Outline mode");
+  });
+
+  test("colour regions bar the line settings, and only colour regions read the colour count", () => {
+    const colour = choose(defaults, "output.vectorMode", "COLOUR_REGIONS");
+    expect(inactiveReason("output.colourCount", defaults)).toBe("Only colour regions use this.");
+    expect(inactiveReason("output.colourCount", colour)).toBeNull();
+    expect(inactiveReason("edge.sensitivity", colour)).toBe("Not used by colour regions.");
+    expect(inactiveReason("cleanup.minBlobArea", colour)).toBe("Not used by colour regions.");
+    expect(inactiveReason("output.strokeWidth", colour)).toBe("Not used by colour regions.");
+    expect(inactiveReason("output.simplify", colour)).toBeNull();
+    expect(ESSENTIAL_KEYS).toContain("output.colourCount");
   });
 
   test("the two flag-gated sliders answer to their own flags", () => {
