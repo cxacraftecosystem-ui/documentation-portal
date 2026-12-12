@@ -17,7 +17,8 @@ import { LocationFields } from "@/components/forms/LocationFields";
 import { MediaCaptureField } from "@/components/forms/MediaCaptureField";
 import { Markdown } from "@/components/Markdown";
 import { TranscriptPreview } from "@/components/transcript/TranscriptPreview";
-import { MediaLightbox, MediaPreviewTile, type PreviewMedia } from "@/components/media/MediaLightbox";
+import { MediaLightbox, MediaPreviewTile, loadMediaPreview, mediaPreview, type PreviewMedia } from "@/components/media/MediaLightbox";
+import { CleanedCopyChips } from "@/components/media/CleanedCopyChips";
 import { UploadProgress } from "@/components/media/UploadProgress";
 import { UploadTray } from "@/components/media/UploadTray";
 import { DictatedTextArea } from "@/components/richtext/DictatedTextArea";
@@ -48,6 +49,7 @@ import { inferMediaType, uploadMediaBatch, type BatchProgress } from "@/lib/medi
 import { UploadsProvider, useUploads } from "@/lib/uploads";
 import type { MediaFile, MediaType, PageResult } from "@/lib/types";
 import { workshopDisplayTitle } from "@/lib/workshopTitle";
+import { withCopiesBesideOriginals } from "@/lib/cleanPhoto";
 
 const LINK_TYPES: Array<{ value: string; label: string }> = [
   { value: "artisan", label: "Artisan" },
@@ -451,26 +453,14 @@ function MediaPageBody() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-200">
-                {data.items.map((item) => (
+                {withCopiesBesideOriginals(data.items).map((item) => (
                   <tr
                     key={item.id}
                     className={item.url ? "cursor-pointer transition hover:bg-field-100" : undefined}
                     onClick={(event) => {
                       if (!item.url || !rowClickOpensRecord(event.target as Element, event.currentTarget)) return;
                       if (window.getSelection()?.toString()) return;
-                      setActivePreview({
-                        key: item.id,
-                        id: item.id,
-                        name: item.originalFilename,
-                        mediaType: item.mediaType,
-                        mimeType: item.mimeType,
-                        sizeBytes: item.sizeBytes,
-                        url: item.url,
-                        caption: item.caption,
-                        transcriptStatus: item.transcriptStatus,
-                        transcriptText: item.transcriptText,
-                        transcriptError: item.transcriptError
-                      });
+                      setActivePreview(mediaPreview(item));
                     }}
                   >
                     <td className="px-4 py-3">
@@ -487,21 +477,7 @@ function MediaPageBody() {
                               url: item.url,
                               caption: item.caption
                             }}
-                            onOpen={() =>
-                              setActivePreview({
-                                key: item.id,
-                                id: item.id,
-                                name: item.originalFilename,
-                                mediaType: item.mediaType,
-                                mimeType: item.mimeType,
-                                sizeBytes: item.sizeBytes,
-                                url: item.url,
-                                caption: item.caption,
-                                transcriptStatus: item.transcriptStatus,
-                                transcriptText: item.transcriptText,
-                                transcriptError: item.transcriptError
-                              })
-                            }
+                            onOpen={() => setActivePreview(mediaPreview(item))}
                           />
                         </div>
                       ) : (
@@ -511,6 +487,11 @@ function MediaPageBody() {
                     <td className="px-4 py-3">
                       <div className="font-medium text-ink-900">{item.originalFilename}</div>
                       {item.caption ? <div className="max-w-xs truncate text-xs text-ink-500">{item.caption}</div> : null}
+                      <CleanedCopyChips
+                        media={item}
+                        className="mt-1"
+                        onOpen={(id) => void loadMediaPreview(id, data.items).then((next) => next && setActivePreview(next))}
+                      />
                       <RecordingChips chips={item.questionnaireChips} onChip={chipToggler(takeFilters, setTakeFilters)} filters={takeFilters} className="mt-1 max-w-md" />
                     </td>
                     <td className="px-4 py-3 text-ink-700">{item.mediaType}</td>
@@ -554,7 +535,9 @@ function MediaPageBody() {
         )}
         {data ? <Pagination page={data.page} pages={data.pages} total={data.total} onPage={setPage} /> : null}
       </section>
-      {activePreview ? <MediaLightbox item={activePreview} onClose={() => setActivePreview(null)} /> : null}
+      {activePreview ? (
+        <MediaLightbox item={activePreview} onClose={() => setActivePreview(null)} onMediaChanged={() => void load(page, search, takeFilters)} />
+      ) : null}
     </>
   );
 }

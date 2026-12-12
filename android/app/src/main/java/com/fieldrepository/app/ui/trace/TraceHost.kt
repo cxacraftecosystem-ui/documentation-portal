@@ -18,6 +18,7 @@ internal fun tracePlateResult(
     sourceHeight: Int,
     frameNote: String,
     request: TraceRequest,
+    scaleFrame: TraceScaleFrame? = null,
 ): TraceResult {
     var tracePlate: Bitmap? = null
     var photographPlate: Bitmap? = null
@@ -78,5 +79,7 @@ internal fun tracePlateResult(
         autoSubjectId = decoded.autoSubjectId,
         suggestedStyleId = decoded.suggestedStyleId,
         frameNote = frameNote,
+        scaleFrame = scaleFrame,
+        rectified = decoded.rectified,
     )
 }

@@ -101,6 +101,7 @@ window.__define("./traceRuntime", function (module, exports, require) {
       background: null,
       width: width,
       height: height,
+      rectified: false,
       workingWidth: preview ? Math.max(1, Math.round(width / 2)) : width,
       workingHeight: preview ? Math.max(1, Math.round(height / 2)) : height,
       shapeCount: 1,

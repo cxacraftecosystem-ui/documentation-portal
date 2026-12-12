@@ -213,7 +213,9 @@ data class MediaCompleteRequest(
     val recordedTimezone: String = "Asia/Kolkata",
     val location: LocationRequest? = null,
     val processingRequests: List<String> = emptyList(),
-    val extraMetadata: JsonObject? = null
+    val extraMetadata: JsonObject? = null,
+    val derivedFromId: String? = null,
+    val derivation: JsonObject? = null
 )
 
 @Serializable
@@ -396,7 +398,10 @@ data class MediaFileDto(
     val linkedRecordId: String? = null,
     val questionnaireChips: com.fieldrepository.app.questionnaire.data.QChips? = null,
     val transcriptPreview: com.fieldrepository.app.transcript.data.TranscriptPreviewDto? = null,
-    val sizeBytes: kotlinx.serialization.json.JsonPrimitive? = null
+    val sizeBytes: kotlinx.serialization.json.JsonPrimitive? = null,
+    val derivedFromId: String? = null,
+    val derivation: JsonObject? = null,
+    val derivedCopyIds: List<String> = emptyList()
 ) {
     val byteSize: Long? get() = sizeBytes?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content?.toLongOrNull()?.takeIf { it > 0 }
 }
