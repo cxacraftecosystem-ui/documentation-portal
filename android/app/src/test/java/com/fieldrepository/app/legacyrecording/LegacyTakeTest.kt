@@ -157,7 +157,7 @@ class LegacyTakeTest {
     fun `the capture form's recorder finalises on dispose and starts the service`() {
         val source = File("src/main/java/com/fieldrepository/app/MainActivity.kt").readText()
         val recorder = source.substringAfter("private fun AudioClipRecorder(").substringBefore("Column(Modifier.fillMaxWidth()")
-        assertTrue(recorder.contains("onDispose { runCatching { finaliseTake() } }"))
+        assertTrue(recorder.contains("onDispose { val _ = runCatching { finaliseTake() } }"))
         assertTrue(recorder.contains("LegacyRecordingService.start(context)"))
         assertTrue(recorder.contains("if (file != null) addClip(uriForFile(context, file))"))
     }
