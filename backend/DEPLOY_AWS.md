@@ -3,8 +3,8 @@
 > **Where the box stands on 4 Nov 2026.** The 26.04 rebuild this runbook plans in §10 is done: the
 > API runs on a **t3.medium** (4 GiB since 8 Nov 2026, encrypted gp3) on **Ubuntu 26.04**, instance
 > `i-012eae3e379fbbeac`, reached with `aws ssm start-session` (no standing SSH; the deploy opens port
-> 22 for its own runner and closes it). The interpreter is **upstream CPython 3.15.2** from the pinned
-> python-build-standalone build `20261026` (since 0.0.7), releases are **blue/green** on ports 8000 and
+> 22 for its own runner and closes it). The interpreter is **upstream CPython 3.15.3** from the pinned
+> python-build-standalone build `20261211` (3.15.2 from 0.0.7), releases are **blue/green** on ports 8000 and
 > 8001 (§13), and the release venv is built on the GitHub runner. The
 > pre-rebuild 24.04 t3.micro was stopped after the cut-over and terminated with its disk on
 > 17 Oct 2026. Sections that describe the 24.04 box, deadsnakes or Python 3.12 and 3.14 are the record
@@ -452,7 +452,7 @@ shipped it that evening (`20261009`), but setup-python's manifest (what CI insta
 3.15.0rc3, the official Docker image had only `3.15-rc` tags, the lock's `httptools` 0.8.0 and
 `PyYAML` 6.0.3 had no cp315 wheels, and `prisma-client-py` 0.15.0 classifies itself only up to 3.12
 — the build step's comment kept that list next to the pin until the 0.0.10 comment strip; the box
-has run 3.15.2 since 0.0.7.
+has run 3.15 since 0.0.7 and pins 3.15.3 now.
 
 **How it is installed** — by the deploy's build step whenever the box lacks it, and by
 `user_data.sh` on a new box, the same way: downloaded, then hashed as root inside a root-only staging
@@ -486,7 +486,7 @@ but glibc (`ldd`: libc, libm, libpthread, libdl, librt, libutil).
 | `/home/ubuntu/app/venvs/py3.14-<16 hex>` | 24.04 box only: the venv the apt-based deploy built on the morning of 2026-10-09, on deadsnakes' `/usr/bin/python3.14`. The first deploy on the pinned interpreter switches away from it and names it in `venv-previous`, which keeps it until a later deploy moves on. |
 | `/home/ubuntu/app/venvs/py3.12-legacy` | 24.04 box only: the 3.12 venv every deploy before 2026-10-09 built in place, moved aside by the first 3.14 deploy and kept for rollback. |
 | `/home/ubuntu/app/venv-wanted`, `venv-previous` | The venv the last deploy built or chose, and the one `.venv` pointed at before it. |
-| `/home/ubuntu/.cache/prisma-python/nodeenv` | A symlink to `nodeenv-<version>`, the Node the Prisma CLI runs on, pinned in the deploy (26.11.1 on 2026-10-09; it had been 26.3.0, downloaded once and never refreshed). |
+| `/home/ubuntu/.cache/prisma-python/nodeenv` | A symlink to `nodeenv-<version>`, the Node the Prisma CLI runs on, pinned in the deploy by `NODE_PIN` in `backend/deploy/blue_green.sh` (26.15.0 now, 26.11.1 on 2026-10-09; it had been 26.3.0, downloaded once and never refreshed). |
 
 **On 24.04 and on 26.04:**
 

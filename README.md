@@ -106,7 +106,7 @@ flowchart TD
 | Web | Next.js 16, Tailwind 4, framer-motion; the session lives in an HttpOnly cookie and every call goes through `frontend/proxy.ts` | [DEPLOYMENT_VERCEL.md](docs/DEPLOYMENT_VERCEL.md) |
 | Android | Kotlin, Jetpack Compose, target SDK 37; an outbox that replays with idempotency keys | [android/README.md](android/README.md) |
 | Edge | CloudFront, dual-stack so IPv6-only mobile networks reach it; the box answers CloudFront alone | [INFRA_ORIGIN_LOCK.md](docs/INFRA_ORIGIN_LOCK.md) |
-| API | FastAPI on CPython 3.15.2, Prisma, two loopback ports behind nginx for zero-downtime releases | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| API | FastAPI on CPython 3.15.3, Prisma, two loopback ports behind nginx for zero-downtime releases | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Queue | `python -m app.worker` as its own systemd unit: transcription, translation, measurement, backfill | [MEDIA_PIPELINE.md](docs/MEDIA_PIPELINE.md) |
 | Data | Supabase Postgres 17 in ap-south-1 with RLS on every table; media in S3 | [DATA_MODEL.md](docs/DATA_MODEL.md) |
 
@@ -337,7 +337,7 @@ flowchart TD
 | Server | Value |
 |---|---|
 | Box | one EC2 `t3.medium` (2 vCPU, 4 GiB) on Ubuntu 26.04, encrypted gp3 root |
-| Interpreter | upstream CPython 3.15.2 from a checksum-pinned python-build-standalone build, the release CI tests |
+| Interpreter | upstream CPython 3.15.3 from a checksum-pinned python-build-standalone build, the release CI tests |
 | Releases | blue/green on ports 8000 and 8001 behind nginx; `backend/deploy/blue_green.sh rollback` goes back |
 | Release venv | built on the GitHub runner and named after the interpreter, the lock and the schema; a code-only release ships none |
 | Prisma | `prisma.types` loads lazily (`backend/app/prisma_lazy_types.py`), so neither process imports 28 MB of TypedDicts at start; migrations run through `python -m app.prisma_cli` |

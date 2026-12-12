@@ -73,7 +73,7 @@ under "it runs; it does not gate", for what this still does not cover.
 
 | # | Workflow | File | Trigger | What it does |
 |---|---|---|---|---|
-| 1 | Deploy backend to EC2 | `.github/workflows/deploy-backend.yml` | `push` to `main` | `wait-for-checks` → **the release venv built on the runner** (CPython 3.15.2 from a checksummed python-build-standalone build, the lock, the Prisma client generated from this schema, `pip check` and the app's own imports; named after interpreter, lock and schema, so a code-only release ships none, 2026-10-19) → open port 22 for this runner's /32 → the pinned CPython under `/opt/cpython` if the box lacks it → rsync into the **idle** blue/green port's tree → write and pin `.env` (database URL, CORS, origin secret, provider keys, two-step keys, proxy hops) → `backend/deploy/blue_green.sh release`: migrate through `python -m app.prisma_cli` with the live port still serving, start the idle port, wait for `/health`, reload nginx onto it, stop the old port → ask the transcript providers from the box (status codes only) → close port 22. [backend/DEPLOY_AWS.md](../backend/DEPLOY_AWS.md) has the layout and `blue_green.sh rollback`. |
+| 1 | Deploy backend to EC2 | `.github/workflows/deploy-backend.yml` | `push` to `main` | `wait-for-checks` → **the release venv built on the runner** (CPython 3.15.3 from a checksummed python-build-standalone build, the lock, the Prisma client generated from this schema, `pip check` and the app's own imports; named after interpreter, lock and schema, so a code-only release ships none, 2026-10-19) → open port 22 for this runner's /32 → the pinned CPython under `/opt/cpython` if the box lacks it → rsync into the **idle** blue/green port's tree → write and pin `.env` (database URL, CORS, origin secret, provider keys, two-step keys, proxy hops) → `backend/deploy/blue_green.sh release`: migrate through `python -m app.prisma_cli` with the live port still serving, start the idle port, wait for `/health`, reload nginx onto it, stop the old port → ask the transcript providers from the box (status codes only) → close port 22. [backend/DEPLOY_AWS.md](../backend/DEPLOY_AWS.md) has the layout and `blue_green.sh rollback`. |
 | 2 | Deploy frontend to Vercel | `.github/workflows/deploy-frontend.yml` | `workflow_run` on **1** completing | gate → `wait-for-checks` (2026-10-09) → `vercel pull` → **refuse any project but `field-repository`** → **assert the pulled env carries what the app needs** (every `NEXT_PUBLIC_*`, `[SENSITIVE]` placeholders included), and *warn* when the project's Node.js Version is not `engines.node` → `vercel build --prod` → print the Node runtime the functions were stamped with → **assert those values actually reached the bundle** → `vercel deploy --prebuilt --prod` → **prove the production domain resolves to the new deployment, and `vercel promote` it when a rollback has turned auto-assignment off** (2026-10-09) → smoke-check the alias → **assert the bundle the CDN serves is the one that was verified**, starting with which deployment it is |
 | 3 | Android build | `.github/workflows/android-build.yml` | `workflow_run` on **2** completing, plus `pull_request` filtered to `android/**` | JDK 25 → `compileDebugKotlin` → `testDebugUnitTest` plus the four core modules' `test` (ParityTest among them, since 2026-10-09) → `lintDebug` (a gate since 2026-10-09) → `assembleDebug` → upload APK. **Debug variants only.** Nothing it produces can install over a release build, and nothing it produces reaches a phone. |
 | 4 | Checks | `.github/workflows/checks.yml` | `pull_request`, `push` to `main`, manual | Independent jobs; the three that gate a deploy are the backend suite, the web typecheck/lint/unit specs and the documentation check, and the rest are listed under **The checks** below (browser specs, database tests, questionnaire parity, the deploy scripts, the comment stripper). **No `paths:` filter**; since 0.0.15 a first `Changed areas` job lets a pull request that touches only `android/` skip the database suites and the browser jobs, never the three that gate (*CI speed* below). |
@@ -200,7 +200,7 @@ Three jobs, deliberately independent, so one red does not hide another's answer:
 
 | Job (the name branch protection needs) | Where it runs | What it runs |
 |---|---|---|
-| **Backend tests** | `backend/` | Python 3.15.2, the release the EC2 box runs (`backend/tests/test_interpreter_pin.py` holds the two together) → `pip install -r requirements.lock` → `pip install --no-deps -e .` → `pip check` → `python -m prisma generate` → `python -m pytest -rf --durations=15` |
+| **Backend tests** | `backend/` | Python 3.15.3, the release the EC2 box runs (`backend/tests/test_interpreter_pin.py` holds the two together) → `pip install -r requirements.lock` → `pip install --no-deps -e .` → `pip check` → `python -m prisma generate` → `python -m pytest -rf --durations=15` |
 | **Web typecheck, lint and unit specs** | `frontend/` | Node 26, read from `engines.node` in `frontend/package.json` → npm 12 (*npm 12 and the install-script policy* below) → `npm ci` → `npx tsc --noEmit` (TypeScript 7) → `npx tsc6 --noEmit` (TypeScript 6, what `next build` runs; *The web app's two TypeScripts* below) → `npm run lint` → the trace engine's manifest and pairing checks (`scripts/tools/trace_engine_manifest.py --check`, `trace_engine_pairing.py`) → `npm run test:unit`, which includes the trace engine's web conformance runner and presets golden |
 | **Docs check** | repository root | Node 26 (the same field) → `node docs/tools/check-docs.mjs` → `scripts/tools/trace_engine_spec.py --check` (the trace engine's generated files are current) |
 
@@ -683,7 +683,7 @@ same value in two places. Change one there and re-run this workflow (or push) to
 
 **Every check, reproduced locally, in the same directory the job uses.** These are the exact commands
 the workflow runs; if CI is red and one of these is green, the difference is the environment, and the
-first thing to check is the Python version (3.15.2 in CI and on the box) and whether your venv holds what
+first thing to check is the Python version (3.15.3 in CI and on the box) and whether your venv holds what
 `backend/requirements.lock` pins (`pip install -r requirements.lock && pip install --no-deps -e .`
 from `backend/`, as CI does):
 
@@ -815,7 +815,7 @@ it becomes a warning, and **not** in the workflow's licensed list.
 likelihood. **(1) The dependency set.** CI installs exactly `backend/requirements.lock`; a venv built
 any other way holds whatever the index offered when it was built, which is how two
 `test_public_census` tests once went red with no commit behind them. Reinstall from the lock (§4).
-**(2) The interpreter.** CI runs CPython 3.15.2, the exact release the EC2 box runs. `requires-python`
+**(2) The interpreter.** CI runs CPython 3.15.3, the exact release the EC2 box runs. `requires-python`
 says `>=3.14` only so Dependabot's pip scan runs (0.0.8); test on 3.15. **(3) Cross-module pollution.** The job runs
 the whole suite; run the named module by itself before you believe the attribution, and believe the
 verdict either way.
