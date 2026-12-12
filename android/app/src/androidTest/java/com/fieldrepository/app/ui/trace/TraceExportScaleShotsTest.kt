@@ -1,4 +1,4 @@
-package com.fieldrepository.app.explorer.shots
+package com.fieldrepository.app.ui.trace
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
@@ -24,8 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fieldrepository.app.ui.FieldRepositoryTheme
-import com.fieldrepository.app.ui.trace.TraceExportCard
-import com.fieldrepository.app.ui.trace.TraceExporterUnavailable
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

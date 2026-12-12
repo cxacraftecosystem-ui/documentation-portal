@@ -866,7 +866,7 @@ private fun ScaleReadout(
             display = true,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Bold,
-            fontSize = 22.sp,
+            style = MaterialTheme.typography.titleLarge,
         )
         Button(
             onClick = { onScale(scale) },

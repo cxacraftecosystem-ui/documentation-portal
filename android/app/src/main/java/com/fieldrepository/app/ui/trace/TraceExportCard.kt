@@ -397,7 +397,7 @@ private fun TraceExportSizeRow(
                 display = true,
                 color = if (scaled) MaterialTheme.colorScheme.onSurface else MaterialTheme.field.muted,
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+                style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.testTag("trace-export-size"),
             )
         }
