@@ -234,15 +234,16 @@ test("nothing the media viewer bundles imports the engine or its worker at the t
   expect(offenders).toEqual([]);
 });
 
-test("Learned denoise is mounted beside Even out lighting and draws nothing while the spec does not offer it", () => {
-  expect(learnedDenoiseMounted()).toBe(false);
-  expect(learnedDenoiseMounted(true)).toBe(true);
+test("Learned denoise is mounted beside Even out lighting, off until chosen, and draws nothing when the spec withdraws it", () => {
+  expect(learnedDenoiseMounted()).toBe(true);
+  expect(learnedDenoiseMounted(false)).toBe(false);
   const panel = readFileSync(join(FRONTEND, "components", "media", "CleanPhotoPanel.tsx"), "utf8");
   const lighting = panel.indexOf("label={EVEN_OUT_LIGHTING_LABEL}");
   const option = panel.indexOf("<LearnedDenoiseOption");
   expect(lighting).toBeGreaterThan(-1);
   expect(option).toBeGreaterThan(lighting);
   expect(panel).toContain("const learnedMounted = learnedDenoiseMounted();");
+  expect(panel).toContain("const [learned, setLearned] = useState(false);");
   expect(panel).toMatch(/\{learnedMounted \? \(\s*<LearnedDenoiseOption/);
   expect(panel).toContain("if (!learnedMounted || beforeUrl === null) return;");
   expect(panel).toContain("const runLearned = learnedMounted && learned && learnedOffered;");
