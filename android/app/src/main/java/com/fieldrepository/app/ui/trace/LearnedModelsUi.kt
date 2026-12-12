@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fieldrepository.app.BuildConfig
 import com.fieldrepository.app.data.ApiClient
+import com.fieldrepository.app.data.CleanPhotoCopy
+import com.fieldrepository.app.data.CleanPhotoOutcome
+import com.fieldrepository.app.data.cleanPhotoDerivation
 import com.fieldrepository.app.data.IMAGE_MODELS
 import com.fieldrepository.app.data.IMAGE_MODEL_NAFNET
 import com.fieldrepository.app.data.IMAGE_MODEL_TEED
@@ -378,6 +381,20 @@ internal fun LearnedDenoiseOption(
         checked = checked,
         enabled = enabled,
         onChecked = onChecked,
+    )
+}
+
+internal suspend fun learnedCleanOutcome(
+    context: Context,
+    image: RgbaImage,
+    evenOutLighting: Boolean,
+    cancel: CancellationToken,
+    onTile: (Int, Int) -> Unit,
+): CleanPhotoOutcome {
+    val result = learnedCleanRun(context, image, evenOutLighting, cancel, onTile)
+    return CleanPhotoOutcome(
+        result.image,
+        CleanPhotoCopy.learnedDerivation(cleanPhotoDerivation(result.report), result.learnedDenoise?.toJson()),
     )
 }
 

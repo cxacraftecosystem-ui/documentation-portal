@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAppReducedMotion } from "@/components/guide/useAppReducedMotion";
 import { fetchImageBlob } from "@/components/trace/decodeToPixels";
+import { learnedDenoiseMounted } from "@/components/trace/learnedModels";
 import { TraceCompare } from "@/components/trace/TraceCompare";
 import { ButtonRow } from "@/components/ui/ButtonRow";
 import { Toggle } from "@/components/ui/Toggle";
@@ -25,6 +26,9 @@ import { cleanedCopyFile } from "@/lib/cleanPhotoName";
 import { uploadMediaFile } from "@/lib/media";
 import { queueMediaOnly, uploadFailureIsOffline } from "@/lib/offline";
 import type { MediaFile } from "@/lib/types";
+
+import { cleanPhotoLearned, type LearnedCleanProgress } from "./learnedClean";
+import { LearnedCleanProgressBar, LearnedDenoiseOption } from "./LearnedDenoiseOption";
 
 export type CleanSaved = { readonly media: MediaFile; readonly queued: false } | { readonly media: null; readonly queued: true };
 
@@ -57,6 +61,12 @@ export function CleanPhotoPanel({
   const [beforeUrl, setBeforeUrl] = useState<string | null>(null);
   const [afterUrl, setAfterUrl] = useState<string | null>(null);
   const [cleaned, setCleaned] = useState<CleanedPhoto | null>(null);
+  const [learned, setLearned] = useState(false);
+  const [learnedOffered, setLearnedOffered] = useState(false);
+  const [photoSize, setPhotoSize] = useState<{ width: number; height: number } | null>(null);
+  const [progress, setProgress] = useState<LearnedCleanProgress | null>(null);
+  const learnedMounted = learnedDenoiseMounted();
+  const runLearned = learnedMounted && learned && learnedOffered;
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -85,19 +95,38 @@ export function CleanPhotoPanel({
   useEffect(() => () => abortRef.current?.abort(), []);
 
   useEffect(() => {
+    if (!learnedMounted || beforeUrl === null) return;
+    let cancelled = false;
+    const image = new Image();
+    image.onload = () => {
+      if (!cancelled && image.naturalWidth > 0 && image.naturalHeight > 0) {
+        setPhotoSize({ width: image.naturalWidth, height: image.naturalHeight });
+      }
+    };
+    image.src = beforeUrl;
+    return () => {
+      cancelled = true;
+      image.onload = null;
+    };
+  }, [learnedMounted, beforeUrl]);
+
+  useEffect(() => {
     if (afterUrl === null) return;
     return () => URL.revokeObjectURL(afterUrl);
   }, [afterUrl]);
 
   const runClean = useCallback(
-    async (photo: Blob, evenOut: boolean) => {
+    async (photo: Blob, evenOut: boolean, useLearned: boolean) => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
       setPhase("cleaning");
       setError(null);
+      setProgress(null);
       try {
-        const next = await engine.cleanPhotoFile(photo, { evenLighting: evenOut }, controller.signal);
+        const next = useLearned
+          ? await cleanPhotoLearned(photo, { evenLighting: evenOut }, controller.signal, setProgress)
+          : await engine.cleanPhotoFile(photo, { evenLighting: evenOut }, controller.signal);
         if (controller.signal.aborted) return;
         setCleaned(next);
         setAfterUrl(URL.createObjectURL(next.blob));
@@ -115,8 +144,8 @@ export function CleanPhotoPanel({
 
   useEffect(() => {
     if (source === null) return;
-    void runClean(source, evenOut);
-  }, [source, evenOut, runClean]);
+    void runClean(source, evenOut, runLearned);
+  }, [source, evenOut, runLearned, runClean]);
 
   async function save() {
     if (cleaned === null) return;
@@ -177,6 +206,7 @@ export function CleanPhotoPanel({
           <img src={beforeUrl} alt={name} className="max-h-[60vh] w-full rounded-md object-contain" />
         ) : null}
       </div>
+      {phase === "cleaning" && runLearned ? <LearnedCleanProgressBar progress={progress} /> : null}
       {busy ? (
         <p role="status" className="flex items-center gap-2 text-sm text-ink-muted">
           <Loader2 className={reducedMotion ? "h-4 w-4" : "h-4 w-4 animate-spin"} aria-hidden />
@@ -200,12 +230,22 @@ export function CleanPhotoPanel({
         ) : (
           <span aria-hidden />
         )}
+        {learnedMounted ? (
+          <LearnedDenoiseOption
+            width={photoSize?.width ?? null}
+            height={photoSize?.height ?? null}
+            checked={learned}
+            onChange={setLearned}
+            onOffered={setLearnedOffered}
+            disabled={saving || phase === "loading" || phase === "cleaning"}
+          />
+        ) : null}
         <ButtonRow align="end">
           <button type="button" className="field-button-secondary" onClick={onCancel} disabled={saving}>
             Cancel
           </button>
           {phase === "failed" && source !== null ? (
-            <button type="button" className="field-button" onClick={() => void runClean(source, evenOut)}>
+            <button type="button" className="field-button" onClick={() => void runClean(source, evenOut, runLearned)}>
               Try again
             </button>
           ) : (

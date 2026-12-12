@@ -39,6 +39,7 @@ import coil3.SingletonImageLoader
 import android.media.ExifInterface
 import com.fieldrepository.app.data.CleanPhotoCopy
 import com.fieldrepository.app.data.CleanPhotoEngine
+import com.fieldrepository.app.data.CleanPhotoOutcome
 import com.fieldrepository.app.data.MediaFileDto
 import com.fieldrepository.app.data.Naming
 import com.fieldrepository.app.data.FieldRepository
@@ -99,17 +100,39 @@ fun CleanPhotoDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var evenOut by remember(original.id) { mutableStateOf(false) }
+    var learned by remember(original.id) { mutableStateOf(false) }
+    var photoSize by remember(original.id) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var tiles by remember(original.id) { mutableStateOf<Pair<Int, Int>?>(null) }
+    val learnedMounted = CleanPhotoCopy.offersLearnedDenoise()
     var state by remember(original.id) { mutableStateOf<CleanState>(CleanState.Working) }
     var saving by remember(original.id) { mutableStateOf(false) }
     var saveError by remember(original.id) { mutableStateOf<String?>(null) }
     val cleanedFile = remember(original.id) { cleanTarget(context, original) }
 
-    LaunchedEffect(original.id, evenOut) {
+    LaunchedEffect(original.id, evenOut, learned) {
         state = CleanState.Working
         saveError = null
+        tiles = null
+        val runLearned = learnedMounted && learned
         state = try {
             val source = cleanFetch(context, repository, original, readableUrl)
-            CleanState.Ready(cleanRun(source, engine, evenOut, cleanedFile))
+            val plates = cleanRun(
+                source,
+                engine,
+                evenOut,
+                cleanedFile,
+                learnedRun = if (runLearned) {
+                    { image, cancel ->
+                        learnedCleanOutcome(context, image, evenOut && engine.supportsFlatten, cancel) { done, total ->
+                            tiles = done to total
+                        }
+                    }
+                } else {
+                    null
+                },
+            )
+            photoSize = plates.width to plates.height
+            CleanState.Ready(plates)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (stopped: CancelledException) {
@@ -134,6 +157,25 @@ fun CleanPhotoDialog(
             saving = saving,
             saveError = saveError,
             onEvenOut = { evenOut = it },
+            learnedDenoise = if (learnedMounted) {
+                {
+                    photoSize?.let { (width, height) ->
+                        LearnedDenoiseOption(
+                            width = width,
+                            height = height,
+                            checked = learned,
+                            enabled = !saving && state !is CleanState.Working,
+                            onChecked = { learned = it },
+                        )
+                    }
+                    val progress = tiles
+                    if (learned && state is CleanState.Working && progress != null) {
+                        LearnedTileProgress(progress.first, progress.second)
+                    }
+                }
+            } else {
+                null
+            },
             onCancel = onDismiss,
             onSave = {
                 val ready = state as? CleanState.Ready
@@ -172,6 +214,7 @@ internal fun CleanPhotoPanel(
     onCancel: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    learnedDenoise: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -219,6 +262,7 @@ internal fun CleanPhotoPanel(
                 enabled = !saving && state !is CleanState.Working,
             )
         }
+        learnedDenoise?.invoke()
         Text(CleanPhotoCopy.NOTE, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
         saveError?.let { TracePanelNote(warning = true, text = it) }
         Row(
@@ -283,6 +327,7 @@ private suspend fun cleanRun(
     engine: CleanPhotoEngine,
     evenOut: Boolean,
     output: File,
+    learnedRun: (suspend (RgbaImage, CancellationToken) -> CleanPhotoOutcome)? = null,
 ): CleanPlates = withContext(Dispatchers.Default) {
     val upright = cleanDecode(source)
     val width = upright.width
@@ -295,7 +340,8 @@ private suspend fun cleanRun(
     val cancel = CancellationToken()
     val watch = currentCoroutineContext()[Job]?.invokeOnCompletion { cancel.cancel() }
     val outcome = try {
-        engine.clean(RgbaImage(width, height, pixels), evenOut, cancel)
+        val image = RgbaImage(width, height, pixels)
+        learnedRun?.invoke(image, cancel) ?: engine.clean(image, evenOut, cancel)
     } finally {
         watch?.dispose()
     }

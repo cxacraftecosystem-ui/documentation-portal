@@ -41,8 +41,10 @@ export function canCleanPhoto(media: CleanableMedia): boolean {
   return (media.mimeType ?? "").toLowerCase() !== "image/svg+xml";
 }
 
-export function cleanDerivation(report: CleanPhotoEngineReport): DerivationPayload {
-  return { ...report, method: CLEAN_PHOTO_METHOD, params: { ...report.params } };
+export function cleanDerivation(report: CleanPhotoEngineReport & { readonly learnedDenoise?: unknown }): DerivationPayload {
+  const { learnedDenoise, ...rest } = report;
+  const params = learnedDenoise === undefined ? { ...report.params } : { ...report.params, learnedDenoise };
+  return { ...rest, method: CLEAN_PHOTO_METHOD, params };
 }
 
 export type CleanOriginal = {

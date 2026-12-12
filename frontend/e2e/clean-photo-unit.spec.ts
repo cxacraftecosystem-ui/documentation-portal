@@ -16,6 +16,7 @@ import {
   relatedMediaLinks,
   withCopiesBesideOriginals
 } from "@/lib/cleanPhoto";
+import { learnedDenoiseMounted } from "@/components/trace/learnedModels";
 import { isCleanCancelled, loadCleanPhoto, type CleanPhotoEngineReport } from "@/lib/cleanPhotoEngine";
 
 const FRONTEND = join(__dirname, "..");
@@ -231,4 +232,29 @@ test("nothing the media viewer bundles imports the engine or its worker at the t
   expect(names).toContain("@/components/media/CleanPhotoPanel");
   expect(names).toContain("@/lib/cleanPhotoEngine");
   expect(offenders).toEqual([]);
+});
+
+test("Learned denoise is mounted beside Even out lighting and draws nothing while the spec does not offer it", () => {
+  expect(learnedDenoiseMounted()).toBe(false);
+  expect(learnedDenoiseMounted(true)).toBe(true);
+  const panel = readFileSync(join(FRONTEND, "components", "media", "CleanPhotoPanel.tsx"), "utf8");
+  const lighting = panel.indexOf("label={EVEN_OUT_LIGHTING_LABEL}");
+  const option = panel.indexOf("<LearnedDenoiseOption");
+  expect(lighting).toBeGreaterThan(-1);
+  expect(option).toBeGreaterThan(lighting);
+  expect(panel).toContain("const learnedMounted = learnedDenoiseMounted();");
+  expect(panel).toMatch(/\{learnedMounted \? \(\s*<LearnedDenoiseOption/);
+  expect(panel).toContain("if (!learnedMounted || beforeUrl === null) return;");
+  expect(panel).toContain("const runLearned = learnedMounted && learned && learnedOffered;");
+  const optionSource = readFileSync(join(FRONTEND, "components", "media", "LearnedDenoiseOption.tsx"), "utf8");
+  expect(optionSource).toContain("if (model.offer === null) return null;");
+});
+
+test("a learned clean keeps its model record in the copy's provenance settings", () => {
+  const base = { method: "CLEAN_PHOTO" as const, engineVersion: "1.7.1", params: { mode: "AUTO" } };
+  const record = { method: "NAFNET_SIDD_WIDTH32", modelId: "nafnet-sidd-width32-opset17" };
+  const learned = cleanDerivation({ ...base, learnedDenoise: record } as unknown as Parameters<typeof cleanDerivation>[0]);
+  expect((learned.params as Record<string, unknown>).learnedDenoise).toEqual(record);
+  expect(learned).not.toHaveProperty("learnedDenoise");
+  expect((cleanDerivation(base as unknown as Parameters<typeof cleanDerivation>[0]).params as Record<string, unknown>).learnedDenoise).toBeUndefined();
 });
