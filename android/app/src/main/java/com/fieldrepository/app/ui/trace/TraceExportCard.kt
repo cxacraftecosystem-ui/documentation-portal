@@ -2,6 +2,7 @@ package com.fieldrepository.app.ui.trace
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,10 +21,12 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import com.fieldrepository.app.data.ExportScale
 import com.fieldrepository.app.ui.FieldCircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -202,7 +205,7 @@ fun TraceExportCard(
                     lineHeight = 17.sp,
                 )
                 if (onNeedFullResolution != null) {
-                    OutlinedButton(
+                    TraceSecondaryButton(
                         onClick = { if (!busy) onNeedFullResolution() },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth().heightIn48(),
@@ -222,9 +225,9 @@ fun TraceExportCard(
             }
 
             else -> {
-                OutlinedButton(
+                TraceSecondaryButton(
                     onClick = {
-                        if (busy) return@OutlinedButton
+                        if (busy) return@TraceSecondaryButton
                         onBusyChange(true)
                         working = true
                         saved = null
@@ -316,9 +319,9 @@ fun TraceExportCard(
                     }
 
                     if (file.shareUri != null) {
-                        OutlinedButton(
+                        TraceSecondaryButton(
                             onClick = {
-                                val send = traceExportShareIntent(file) ?: return@OutlinedButton
+                                val send = traceExportShareIntent(file) ?: return@TraceSecondaryButton
                                 runCatching {
                                     context.startActivity(
                                         Intent.createChooser(send, "Send the drawing")
@@ -402,7 +405,7 @@ private fun TraceExportSizeRow(
             )
         }
         if (onSetScale != null) {
-            OutlinedButton(
+            TraceSecondaryButton(
                 onClick = { if (!busy) onSetScale() },
                 enabled = !busy,
                 modifier = Modifier.heightIn48(),
@@ -411,6 +414,26 @@ private fun TraceExportSizeRow(
             }
         }
     }
+}
+
+@Composable
+private fun TraceSecondaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        border = BorderStroke(1.dp, MaterialTheme.field.hairline),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        content = content,
+    )
 }
 
 private suspend fun traceWriteExport(

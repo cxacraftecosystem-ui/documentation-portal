@@ -569,11 +569,11 @@ export function RecordPhotoMeasure({
           {referenceOnly ? null : (
           <div className="grid gap-1">
             <span className="field-label">Method</span>
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <div className="grid gap-2 sm:flex sm:flex-wrap">
               {(
                 [
-                  ["SCALE", "Same plane (2 marks)"],
-                  ["RECTIFY", "Tilted — rectify a rectangle (4 corners)"]
+                  ["SCALE", "Same plane, two marks"],
+                  ["RECTIFY", "Four corners"]
                 ] as [Mode, string][]
               ).map(([value, label]) => (
                 <button
@@ -751,16 +751,17 @@ export function RecordPhotoMeasure({
 
           <div className="grid gap-2">
             <span className="field-label">What is the reference?</span>
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <div className="grid gap-2 sm:flex sm:flex-wrap">
               {(
                 [
-                  ["GRID", "Grid squares in the photograph"],
-                  ["KNOWN", "Something of a known size"]
-                ] as [ReferenceKind, string][]
-              ).map(([value, label]) => (
+                  ["GRID", "Grid squares", "Grid squares in the photograph"],
+                  ["KNOWN", "Known size", "Something of a known size"]
+                ] as [ReferenceKind, string, string][]
+              ).map(([value, label, name]) => (
                 <button
                   key={value}
                   type="button"
+                  aria-label={name}
                   aria-pressed={referenceKind === value}
                   disabled={disabled}
                   className={
@@ -864,9 +865,9 @@ export function RecordPhotoMeasure({
                     </button>
                   ))}
                 </div>
-                <div className="flex flex-wrap items-end gap-2">
+                <div className="flex w-full max-w-xs items-end gap-2">
                   <input
-                    className="field-input w-32"
+                    className="field-input min-w-0 flex-1"
                     type="number"
                     step="any"
                     min={0}
@@ -876,7 +877,7 @@ export function RecordPhotoMeasure({
                     disabled={disabled}
                     onChange={(event) => setReferenceLength(event.target.value)}
                   />
-                  <div className="w-24">
+                  <div className="w-20 shrink-0">
                     <Dropdown
                       value={referenceUnit}
                       onChange={(value) => setReferenceUnit(value as LengthUnit)}
