@@ -218,7 +218,7 @@ export function CleanPhotoPanel({
           {error}
         </p>
       ) : null}
-      <div className="grid w-full gap-3 sm:flex sm:items-center sm:justify-between">
+      <div className="grid w-full gap-3">
         {engine.evenLighting ? (
           <Toggle
             label={EVEN_OUT_LIGHTING_LABEL}
@@ -227,9 +227,7 @@ export function CleanPhotoPanel({
             disabled={saving || phase === "loading"}
             busy={phase === "cleaning"}
           />
-        ) : (
-          <span aria-hidden />
-        )}
+        ) : null}
         {learnedMounted ? (
           <LearnedDenoiseOption
             width={photoSize?.width ?? null}
