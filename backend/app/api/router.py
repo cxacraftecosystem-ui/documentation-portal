@@ -35,6 +35,7 @@ from app.api.routes import (
     map_coverage,
     map_points,
     media,
+    model_artifacts,
     notifications,
     preferences,
     processes,
@@ -88,6 +89,7 @@ api_router.include_router(tools.router)
 api_router.include_router(transcript_insights.router)
 api_router.include_router(transcripts.router)
 api_router.include_router(media.router)
+api_router.include_router(model_artifacts.router)
 api_router.include_router(answer_drafts.router)
 api_router.include_router(questionnaire.router)
 api_router.include_router(questionnaire_v2.router)

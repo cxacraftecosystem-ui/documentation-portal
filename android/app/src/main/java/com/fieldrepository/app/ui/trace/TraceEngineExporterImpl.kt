@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import com.offlinetracer.export.ExportFormat
 import com.offlinetracer.export.ExportOptions
 import com.offlinetracer.export.Exporter
+import com.offlinetracer.export.SvgExport
 import com.offlinetracer.vector.FillRule
 import com.offlinetracer.vector.LineCap
 import com.offlinetracer.vector.LineJoin
@@ -165,6 +166,7 @@ class TraceExporterImpl : TraceEngineExporter {
                         precision = 2,
                         includeMetadata = false,
                         flattenLayers = false,
+                        mmPerPx = request.mmPerPx,
                     ),
                 )
             } catch (unsupported: UnsupportedOperationException) {
@@ -189,6 +191,27 @@ private fun traceUnwritableSentence(format: TraceExportFormat): String =
 
 const val TRACE_EXPORT_MEMORY_SENTENCE: String =
     "Too many paths for this file type. Save as SVG, or raise “Minimum speck” or “Simplify” and trace again."
+
+fun traceScaledSvg(
+    geometry: TraceGeometry,
+    width: Int,
+    height: Int,
+    background: Int?,
+    mmPerPx: Double,
+): String {
+    val built = traceDocumentOf(geometry, width, height, background)
+    val bytes = SvgExport.export(
+        built.document,
+        ExportOptions(
+            format = ExportFormat.SVG,
+            precision = 2,
+            includeMetadata = false,
+            flattenLayers = true,
+            mmPerPx = mmPerPx,
+        ),
+    )
+    return String(bytes, Charsets.UTF_8)
+}
 
 @Composable
 fun rememberTraceExporter(): TraceEngineExporter = remember { TraceExporterImpl() }

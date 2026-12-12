@@ -25,7 +25,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import android.content.Context
+import android.graphics.BitmapFactory
 import androidx.compose.material.icons.Icons
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.testTag
+import com.fieldrepository.app.data.ExportScale
+import com.fieldrepository.app.data.PhotoScaleMemory
+import com.offlinetracer.export.PhotoScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -85,6 +95,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -184,6 +195,7 @@ private data class Mark(
 )
 
 private val SCALE_MARKS = listOf(MarkId.REF_A, MarkId.REF_B, MarkId.TGT_A, MarkId.TGT_B)
+private val REFERENCE_MARKS = listOf(MarkId.REF_A, MarkId.REF_B)
 private val RECTIFY_MARKS =
     listOf(MarkId.C0, MarkId.C1, MarkId.C2, MarkId.C3, MarkId.TGT_A, MarkId.TGT_B)
 
@@ -252,7 +264,7 @@ private val MARK_DISC = 26.dp
 private fun firstMark(mode: MeasureMode): MarkId =
     if (mode == MeasureMode.SCALE) MarkId.REF_A else MarkId.C0
 
-private class MeasureConfig {
+private class MeasureConfig(val referenceOnly: Boolean = false) {
     var mode by mutableStateOf(MeasureMode.SCALE)
     var photoIndex by mutableStateOf(0)
     var referenceLength by mutableStateOf("")
@@ -266,7 +278,11 @@ private class MeasureConfig {
 
     val marks = mutableStateMapOf<MarkId, Mark>()
 
-    val needed: List<MarkId> get() = if (mode == MeasureMode.SCALE) SCALE_MARKS else RECTIFY_MARKS
+    val needed: List<MarkId> get() = when {
+        referenceOnly -> REFERENCE_MARKS
+        mode == MeasureMode.SCALE -> SCALE_MARKS
+        else -> RECTIFY_MARKS
+    }
 
     val placedCount: Int get() = needed.count { marks[it]?.placed == true }
 
@@ -369,8 +385,10 @@ private fun MeasurePanelOpen(
     enabled: Boolean,
     onPropose: (column: String, text: String, technique: String?) -> Unit,
     onClose: () -> Unit,
+    onScale: ((PhotoScale) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val photoSize by produceState<IntSize?>(null, photo) { value = measuredPhotoSize(context, photo) }
     val painter = rememberAsyncImagePainter(
         model = remember(photo) {
             ImageRequest.Builder(context)
@@ -422,6 +440,25 @@ private fun MeasurePanelOpen(
     }
 
     val result = measureNow(config = config, imgW = imgW, imgH = imgH, fit = fit)
+    val storedSize = photoSize
+    val measuredScale = if (config.referenceOnly || storedSize == null || result !is MeasureResult.Measurement ||
+        result.method != PhotoMeasure.METHOD_SCALE
+    ) {
+        null
+    } else {
+        measuredPhotoScale(
+            referencePixels = result.referencePixels,
+            length = config.referenceLength.trim().toDoubleOrNull(),
+            unit = config.referenceUnit,
+            shownWidth = imgW,
+            shownHeight = imgH,
+            photoWidth = storedSize.width,
+            photoHeight = storedSize.height,
+        )
+    }
+    LaunchedEffect(measuredScale, photo) {
+        if (measuredScale != null) PhotoScaleMemory.keep(photo.toString(), measuredScale)
+    }
     val scrollPhotos = rememberScrollState()
     val scrollPresets = rememberScrollState()
     val scrollMarks = rememberScrollState()
@@ -449,6 +486,7 @@ private fun MeasurePanelOpen(
         }
     }
 
+    if (!config.referenceOnly) {
     PanelLabel("Method")
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         FilterChip(
@@ -462,9 +500,12 @@ private fun MeasurePanelOpen(
             label = { Text("Four corners", style = MaterialTheme.typography.labelMedium) },
         )
     }
+    }
     PanelNote(
         warning = config.mode == MeasureMode.SCALE,
-        text = if (config.mode == MeasureMode.SCALE) {
+        text = if (config.referenceOnly) {
+            "Only accurate if the reference lies flat, facing the camera."
+        } else if (config.mode == MeasureMode.SCALE) {
             "Only accurate if the reference and object are in the same flat plane, facing the camera. If unsure, use four corners."
         } else {
             "Mark the four corners of something of known size (A4, card, grid sheet), in order around it. Both ends of the object must sit on it."
@@ -668,6 +709,16 @@ private fun MeasurePanelOpen(
         UnitChips(selected = config.rectUnit, enabled = enabled) { config.rectUnit = it }
     }
 
+    if (config.referenceOnly) {
+        ScaleReadout(
+            config = config,
+            imgW = imgW,
+            imgH = imgH,
+            photoSize = storedSize,
+            enabled = enabled,
+            onScale = { onScale?.invoke(it) },
+        )
+    } else {
     MeasurementReadout(
         result = result,
         config = config,
@@ -679,10 +730,154 @@ private fun MeasurePanelOpen(
             if (text.isNotBlank()) onPropose(dimension.column, text, technique)
         },
     )
+    }
     config.columnNote?.let { note ->
         Text(note, color = MaterialTheme.field.onWarningContainer, style = MaterialTheme.typography.bodySmall)
     }
     TextButton(onClick = onClose) { Text("Close") }
+}
+
+@Composable
+internal fun TraceScaleReference(
+    photo: Uri,
+    enabled: Boolean,
+    onScale: (PhotoScale) -> Unit,
+    onClose: () -> Unit,
+) {
+    val config = remember(photo) {
+        MeasureConfig(referenceOnly = true).also {
+            it.seed()
+            it.referenceUnit = "mm"
+        }
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag("trace-scale-reference"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        HorizontalDivider()
+        Text(
+            "Set the scale",
+            display = true,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            "Mark both ends of something of known size.",
+            color = MaterialTheme.field.muted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        MeasurePanelOpen(
+            config = config,
+            photo = photo,
+            photoCount = 1,
+            photoIndex = 0,
+            targets = emptyList(),
+            current = emptyMap(),
+            enabled = enabled,
+            onPropose = { _, _, _ -> },
+            onClose = onClose,
+            onScale = onScale,
+        )
+    }
+}
+
+internal fun measuredPhotoScale(
+    referencePixels: Double,
+    length: Double?,
+    unit: String,
+    shownWidth: Float,
+    shownHeight: Float,
+    photoWidth: Int,
+    photoHeight: Int,
+): PhotoScale? {
+    if (length == null) return null
+    val shownEdge = maxOf(shownWidth, shownHeight).toDouble()
+    val photoEdge = maxOf(photoWidth, photoHeight).toDouble()
+    if (!shownEdge.isFinite() || shownEdge <= 0.0 || photoEdge <= 0.0) return null
+    val lengthMm = PhotoMeasure.convertLength(length, unit, "mm") ?: return null
+    return ExportScale.scaleFromReference(referencePixels * photoEdge / shownEdge, lengthMm)
+}
+
+private suspend fun measuredPhotoSize(context: Context, photo: Uri): IntSize? = withContext(Dispatchers.IO) {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    runCatching {
+        context.contentResolver.openInputStream(photo)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    }
+    if (bounds.outWidth > 0 && bounds.outHeight > 0) IntSize(bounds.outWidth, bounds.outHeight) else null
+}
+
+@Composable
+private fun ScaleReadout(
+    config: MeasureConfig,
+    imgW: Float,
+    imgH: Float,
+    photoSize: IntSize?,
+    enabled: Boolean,
+    onScale: (PhotoScale) -> Unit,
+) {
+    if (!config.allPlaced) {
+        val remaining = config.needed.filter { config.marks[it]?.placed != true }
+        Text(
+            "${remaining.size} of ${config.needed.size} marks left to place (${remaining.joinToString(", ") { MARK_BADGE.getValue(it) }}).",
+            color = MaterialTheme.field.muted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        return
+    }
+    val length = config.referenceLength.trim().toDoubleOrNull()
+    if (length == null || length <= 0.0 || photoSize == null || imgW <= 0f || imgH <= 0f) {
+        Text("Enter the reference length.", color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    val a = config.marks.getValue(MarkId.REF_A)
+    val b = config.marks.getValue(MarkId.REF_B)
+    val shownPixels = hypot((b.fx - a.fx) * imgW, (b.fy - a.fy) * imgH)
+    if (shownPixels < PhotoMeasure.MIN_REFERENCE_PIXELS) {
+        PanelNote(
+            warning = true,
+            text = "The reference is too short (${shownPixels.roundToInt()} px). Zoom in and spread the marks.",
+        )
+        return
+    }
+    val scale = measuredPhotoScale(
+        referencePixels = shownPixels,
+        length = length,
+        unit = config.referenceUnit,
+        shownWidth = imgW,
+        shownHeight = imgH,
+        photoWidth = photoSize.width,
+        photoHeight = photoSize.height,
+    )
+    if (scale == null) {
+        Text("Enter the reference length.", color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+            .padding(12.dp),
+    ) {
+        Text("Whole photograph", color = MaterialTheme.field.muted, style = MaterialTheme.typography.labelMedium)
+        Text(
+            ExportScale.exportSizeLabel(photoSize.width.toDouble(), photoSize.height.toDouble(), scale.mmPerPx),
+            display = true,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleLarge,
+        )
+        Button(
+            onClick = { onScale(scale) },
+            enabled = enabled,
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Use this scale", style = MaterialTheme.typography.labelLarge)
+        }
+    }
 }
 
 private fun measureNow(config: MeasureConfig, imgW: Float, imgH: Float, fit: Float): MeasureResult? {

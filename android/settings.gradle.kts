@@ -11,6 +11,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+
+        flatDir { dirs("app/libs") }
     }
 }
 
@@ -21,3 +23,4 @@ include(":core-imaging")
 include(":core-vector")
 include(":core-pipeline")
 include(":core-export")
+include(":core-models")

@@ -105,6 +105,8 @@ class TraceResult(
     val autoSubjectId: String,
     val suggestedStyleId: String,
     val frameNote: String = "",
+    val scaleFrame: TraceScaleFrame? = null,
+    val rectified: Boolean = false,
 ) {
     val isPreview: Boolean get() = workingWidth < width || workingHeight < height
 

@@ -32,7 +32,7 @@ class UploadTranscribeOutboxTest {
     @QFeature("F6")
     @Test fun `a file is queued with the box it had and an older queued file keeps the old rule`() {
         assertTrue(source("data/Offline.kt").contains("processing ?: TranscribeChoices.processingFor(uri.toString(), inferMediaType(mimeType))"))
-        assertTrue(source("data/FieldRepository.kt").contains("pm.processing ?: UploadTranscribe.legacy(pm.mediaType)"))
+        assertTrue(source("data/FieldRepository.kt").contains("processingRequests = processing ?: UploadTranscribe.legacy(mediaType)"))
     }
 
     @QFeature("F2")

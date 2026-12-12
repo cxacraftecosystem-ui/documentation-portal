@@ -128,6 +128,16 @@ export function shapePathData(geometry: FlatGeometry, index: number, precision: 
 export interface SvgOptions {
   readonly precision?: number;
   readonly provenanceNote?: string;
+  readonly mmPerPx?: number | null;
+}
+
+export const TRUE_SCALE_SIZE_DECIMALS = 2;
+
+function outerSize(px: number, precision: number, mmPerPx: number | null | undefined): string {
+  if (typeof mmPerPx === "number" && Number.isFinite(mmPerPx) && mmPerPx > 0) {
+    return `${num(px * mmPerPx, TRUE_SCALE_SIZE_DECIMALS)}mm`;
+  }
+  return num(px, precision);
 }
 
 export const MAX_SHAPES_PER_FILE = 200000;
@@ -147,7 +157,7 @@ export function buildSvg(input: SvgInput, options: SvgOptions = {}): SvgResult {
 
   const out: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width, precision)}" height="${num(height, precision)}" ` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${outerSize(width, precision, options.mmPerPx)}" height="${outerSize(height, precision, options.mmPerPx)}" ` +
       `viewBox="0 0 ${num(width, precision)} ${num(height, precision)}">`
   ];
 

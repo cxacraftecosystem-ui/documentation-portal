@@ -1679,6 +1679,8 @@ model MediaFile {
   cleanedObjectKey   String?
   cleanedMimeType    String?
   cleanedAt          DateTime?
+  derivedFromId      String?
+  derivation         Json?
   transcribeRequested     Boolean?
   transcribeRequestSource String?
   transcribeRequestedAt   DateTime?
@@ -1722,6 +1724,8 @@ model MediaFile {
   questionnaireInterview QuestionnaireInterview? @relation("QuestionnaireMedia", fields: [questionnaireInterviewId], references: [id], onDelete: SetNull)
   location   Location?             @relation(fields: [locationId], references: [id], onDelete: SetNull)
   processingJobs MediaProcessingJob[]
+  derivedFrom    MediaFile?  @relation("MediaFileDerivedFrom", fields: [derivedFromId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  derivedCopies  MediaFile[] @relation("MediaFileDerivedFrom")
   insights       TranscriptInsight[]
   /// The transcript pipeline (migration 20261110090000_transcript_turns).
   transcriptVersions       TranscriptVersion[]          @relation("MediaTranscriptVersions")
@@ -1752,6 +1756,7 @@ model MediaFile {
   @@index([workshopId, createdAt])
   // Questionnaire v2: "is this exact file already here?" before and after upload.
   @@index([contentSha256])
+  @@index([derivedFromId])
 }
 
 /// A summary, key quotes and (for a non-English transcript) an English translation of one media
