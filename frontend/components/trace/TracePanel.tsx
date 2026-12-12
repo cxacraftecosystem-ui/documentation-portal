@@ -1147,7 +1147,7 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
             ) : null}
 
             {styles.length > 0 ? (
-              <div className="mb-3 grid gap-3 sm:grid-cols-2">
+              <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="grid gap-1">
                   <span className="field-label">Style</span>
                   <Dropdown
@@ -1419,9 +1419,9 @@ function ControlGroups({
         const choices = CHOICES.filter((c) => c.group === group && wanted(c.key));
         if (sliders.length + toggles.length + choices.length === 0) return null;
         return (
-          <fieldset key={group} className="rounded-md border border-line-200 bg-card p-3">
+          <fieldset key={group} className="min-w-0 rounded-md border border-line-200 bg-card p-3">
             <legend className="field-label px-1">{group}</legend>
-            <div className="grid gap-3">
+            <div className="grid grid-cols-1 gap-3">
               {choices.map((spec) => (
                 <ChoiceRow
                   key={spec.key}
