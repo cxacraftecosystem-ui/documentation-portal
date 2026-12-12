@@ -283,7 +283,7 @@ jobs:
           curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 2 --retry-all-errors \
             --connect-timeout 20 --max-time 900 -o "$RUNNER_TEMP/cpython.tar.gz" "$pbs_url" \
             || curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors --connect-timeout 20 --max-time 900 \
-              -H "Accept: application/octet-stream" -H "Authorization: Bearer ${GH_API_TOKEN}" -o "$RUNNER_TEMP/cpython.tar.gz" "https://api.github.com/repos/astral-sh/python-build-standalone/releases/assets/678585943"
+              -H "Accept: application/octet-stream" -H "Authorization: Bearer ${GH_API_TOKEN}" -o "$RUNNER_TEMP/cpython.tar.gz" "https://api.github.com/repos/astral-sh/python-build-standalone/releases/assets/866124198"
           got="$(sha256sum "$RUNNER_TEMP/cpython.tar.gz" | cut -d' ' -f1)"
           if [ "$got" != "$pbs_sha256" ]; then
             echo "::error::REFUSED on the runner: ${pbs_url} hashed to ${got}, and the pin says ${pbs_sha256}. Nothing was unpacked and nothing reached the box."
@@ -374,10 +374,10 @@ jobs:
             echo "cloud-init: $(cloud-init status 2>&1 || true)"
           fi
 
-          cpython=3.15.2
-          pbs_release=20261026
-          pbs_url=https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.15.2%2B20261026-x86_64-unknown-linux-gnu-install_only.tar.gz
-          pbs_sha256=08d4ae9024a7cfbd3b70e559241afa2571cd3208d7bd5f96f88e0080dd4092aa
+          cpython=3.15.3
+          pbs_release=20261211
+          pbs_url=https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.15.3%2B20261211-x86_64-unknown-linux-gnu-install_only.tar.gz
+          pbs_sha256=26f40486b03841eb86fe056e5e8d264b6f54d9ce7f6159dd50f81e37b5a7684d
           prefix="/opt/cpython/${cpython}+${pbs_release}"
           py="$prefix/bin/python${cpython%.*}"
           provenance="$(printf 'url=%s\nsha256=%s' "$pbs_url" "$pbs_sha256")"
@@ -399,7 +399,7 @@ jobs:
             curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 2 --retry-all-errors \
               --connect-timeout 20 --max-time 900 -o "$dl/cpython.tar.gz" "$pbs_url" \
               || curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors --connect-timeout 20 --max-time 900 \
-                -H "Accept: application/octet-stream" -o "$dl/cpython.tar.gz" "https://api.github.com/repos/astral-sh/python-build-standalone/releases/assets/678585943"
+                -H "Accept: application/octet-stream" -o "$dl/cpython.tar.gz" "https://api.github.com/repos/astral-sh/python-build-standalone/releases/assets/866124198"
             sudo install -d -m 0755 -o root -g root /opt/cpython
             sudo rm -rf /opt/cpython/.stage-*
             stage="$(sudo mktemp -d /opt/cpython/.stage-XXXXXX)"
