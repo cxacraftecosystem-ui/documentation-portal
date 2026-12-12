@@ -800,7 +800,7 @@ internal fun measuredPhotoScale(
 
 private suspend fun measuredPhotoSize(context: Context, photo: Uri): IntSize? = withContext(Dispatchers.IO) {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    runCatching {
+    val _ = runCatching {
         context.contentResolver.openInputStream(photo)?.use { BitmapFactory.decodeStream(it, null, bounds) }
     }
     if (bounds.outWidth > 0 && bounds.outHeight > 0) IntSize(bounds.outWidth, bounds.outHeight) else null

@@ -40,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.fieldrepository.app.data.AiCatalogueDto
 import com.fieldrepository.app.data.AiProviderDto
@@ -242,13 +241,12 @@ private fun ProviderKeyCard(
             }
 
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
+            PasswordField(
                 value = typedKey,
                 onValueChange = { typedKey = it },
                 label = { Text(if (state.configured) "Replace the key" else "Paste your key") },
                 placeholder = { Text(provider.keyPrefix?.let { "$it…" } ?: "Your API key") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                revealed = false,
                 modifier = Modifier.fillMaxWidth()
             )
 

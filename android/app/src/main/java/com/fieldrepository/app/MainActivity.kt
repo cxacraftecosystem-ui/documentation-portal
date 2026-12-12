@@ -1,5 +1,9 @@
 package com.fieldrepository.app
 
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.insert
 import com.fieldrepository.app.questionnaire.portal.sessionLocationCard
 import com.fieldrepository.app.questionnaire.ui.LocalSessionLocationCard
 import com.fieldrepository.app.transcript.data.SpokenLanguageChoices
@@ -19,6 +23,7 @@ import com.fieldrepository.app.data.AnswerDrafts
 import com.fieldrepository.app.ui.AnswerDraftsCard
 import com.fieldrepository.app.ui.ArtisanCardPickerScan
 import com.fieldrepository.app.ui.ArtisanCardScanDialog
+import com.fieldrepository.app.ui.PasswordField
 import com.fieldrepository.app.ui.RecordingConsentRow
 import com.fieldrepository.app.ui.SharingConsentRow
 import android.Manifest
@@ -110,6 +115,7 @@ import com.fieldrepository.app.ui.FieldCheckbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Timeline
+import com.fieldrepository.app.ui.rememberSyncedTextFieldState
 import com.fieldrepository.app.ui.trace.TracePanel
 import com.fieldrepository.app.ui.ActionRow
 import com.fieldrepository.app.ui.ReviewFeedbackCopy
@@ -289,10 +295,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -1030,7 +1032,7 @@ private fun RepositoryApp(
     val preferencesContext = LocalContext.current.applicationContext
     val questionnaireV2Context = LocalContext.current.applicationContext
     LaunchedEffect(user?.id) {
-        if (user != null) runCatching { QuestionnaireV2.get(questionnaireV2Context).refreshConfig() }
+        if (user != null) { val _ = runCatching { QuestionnaireV2.get(questionnaireV2Context).refreshConfig() } }
     }
     LaunchedEffect(user?.id) {
         if (user == null) return@LaunchedEffect
@@ -1051,12 +1053,12 @@ private fun RepositoryApp(
     LaunchedEffect(user) {
         if (user == null || mustChangePasswordBlocks(user)) return@LaunchedEffect
         OutboxSyncWorker.schedule(appContext)
-        runCatching { DraftStore.sweep(appContext) }
+        val _ = runCatching { DraftStore.sweep(appContext) }
         NotificationSyncWorker.schedule(appContext)
         while (true) {
-            runCatching { repository.syncOutbox(appContext) }
+            val _ = runCatching { repository.syncOutbox(appContext) }
             pendingUploads = runCatching { repository.pendingUploads(appContext) }.getOrDefault(0)
-            runCatching { repository.syncNotifications(appContext) }
+            val _ = runCatching { repository.syncNotifications(appContext) }
             delay(if (pendingUploads > 0) 12_000L else 45_000L)
         }
     }
@@ -1070,9 +1072,9 @@ private fun RepositoryApp(
                     online = repository.isOnline(appContext)
                     val preferencesStore = AppPreferencesStore(appContext)
                     if (preferencesStore.pendingSince() != null) {
-                        runCatching { onPreferencesChanged(syncAppPreferences(repository, latestPreferences, preferencesStore)) }
+                        val _ = runCatching { onPreferencesChanged(syncAppPreferences(repository, latestPreferences, preferencesStore)) }
                     }
-                    runCatching { repository.syncOutbox(appContext) }
+                    val _ = runCatching { repository.syncOutbox(appContext) }
                     pendingUploads = runCatching { repository.pendingUploads(appContext) }.getOrDefault(0)
                 }
             }
@@ -1087,8 +1089,8 @@ private fun RepositoryApp(
                 scope.launch { online = false }
             }
         }
-        runCatching { cm?.registerDefaultNetworkCallback(callback) }
-        onDispose { runCatching { cm?.unregisterNetworkCallback(callback) } }
+        val _ = runCatching { cm?.registerDefaultNetworkCallback(callback) }
+        onDispose { val _ = runCatching { cm?.unregisterNetworkCallback(callback) } }
     }
 
     Box(
@@ -1207,7 +1209,7 @@ private fun RepositoryApp(
                 },
                 onSignOut = {
                     scope.launch {
-                        runCatching { googleAuthClient.clear() }
+                        val _ = runCatching { googleAuthClient.clear() }
                         repository.logout(signOutContext)
                         doorPassword = ""
                         user = null
@@ -1215,7 +1217,7 @@ private fun RepositoryApp(
                 },
                 onSessionEnded = { message ->
                     scope.launch {
-                        runCatching { googleAuthClient.clear() }
+                        val _ = runCatching { googleAuthClient.clear() }
                         repository.logout(signOutContext)
                         doorPassword = ""
                         refusalCode = null
@@ -1235,7 +1237,7 @@ private fun RepositoryApp(
                 onLogout = {
                     scope.launch {
                         val waiting = runCatching { repository.pendingUploads(appContext) }.getOrDefault(0)
-                        runCatching { googleAuthClient.clear() }
+                        val _ = runCatching { googleAuthClient.clear() }
                         repository.logout(signOutContext)
                         user = null
                         if (waiting > 0) {
@@ -1274,18 +1276,18 @@ private fun RepositoryApp(
                         entries = { repository.pendingEntries(appContext) },
                         onRetry = { entryId ->
                             repository.retryRefused(appContext, entryId)
-                            runCatching { repository.syncOutbox(appContext) }
+                            val _ = runCatching { repository.syncOutbox(appContext) }
                             pendingUploads = runCatching { repository.pendingUploads(appContext) }.getOrDefault(0)
                         },
                         onFix = { entryId, body ->
                             val ok = repository.fixRefused(appContext, entryId, body)
-                            if (ok) runCatching { repository.syncOutbox(appContext) }
+                            if (ok) { val _ = runCatching { repository.syncOutbox(appContext) } }
                             pendingUploads = runCatching { repository.pendingUploads(appContext) }.getOrDefault(0)
                             ok
                         },
                         onUseExisting = { entryId ->
                             val ok = repository.useExistingForRefused(appContext, entryId)
-                            if (ok) runCatching { repository.syncOutbox(appContext) }
+                            if (ok) { val _ = runCatching { repository.syncOutbox(appContext) } }
                             pendingUploads = runCatching { repository.pendingUploads(appContext) }.getOrDefault(0)
                             ok
                         },
@@ -1297,12 +1299,12 @@ private fun RepositoryApp(
                         validateAadhaar = { aadhaarValidationError(it) },
                         onRetypeAadhaar = { entryId, number ->
                             repository.retypeOutboxAadhaar(appContext, entryId, number)
-                            runCatching { repository.syncOutbox(appContext) }
+                            val _ = runCatching { repository.syncOutbox(appContext) }
                             pendingUploads = runCatching { repository.pendingUploads(appContext) }.getOrDefault(0)
                         },
                         onAnswerDuplicate = { entryId, samePerson ->
                             repository.answerPossibleDuplicate(appContext, entryId, samePerson)
-                            runCatching { repository.syncOutbox(appContext) }
+                            val _ = runCatching { repository.syncOutbox(appContext) }
                             pendingUploads = runCatching { repository.pendingUploads(appContext) }.getOrDefault(0)
                         }
                     )
@@ -1347,11 +1349,11 @@ private fun LoginScreen(
         ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = Canvas)) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
+                PasswordField(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text("Password") },
-                    visualTransformation = PasswordVisualTransformation(),
+                    revealed = false,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (!error.isNullOrBlank()) {
@@ -1463,7 +1465,7 @@ private fun HomeScreen(
     var sections by remember { mutableStateOf<List<QuestionnaireSectionDto>>(emptyList()) }
     var crafts by remember { mutableStateOf<List<CraftDto>>(emptyList()) }
     var artisans by remember { mutableStateOf<List<ArtisanDto>>(emptyList()) }
-    var screen by rememberSaveable(stateSaver = ScreenSaver, key = "home.screen") { mutableStateOf<Screen>(Screen.Dashboard) }
+    var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Dashboard) }
     val dataExplorer = key(user.id) { com.fieldrepository.app.explorer.ui.rememberDataExplorerState() }
     val dataHolder = rememberSaveableStateHolder()
     val notificationOpenRequest by NotificationState.openRequests.collectAsState()
@@ -1540,7 +1542,7 @@ private fun HomeScreen(
     var updateError by remember { mutableStateOf<String?>(null) }
     var pushingUpdate by remember { mutableStateOf(false) }
     suspend fun checkForUpdate() {
-        runCatching {
+        val _ = runCatching {
             val latest = repository.latestAppRelease()
             if (latest.versionCode > repository.installedVersionCode(context) && !latest.url.isNullOrBlank()) {
                 pendingUpdate = latest
@@ -2652,7 +2654,7 @@ private fun canInstallUpdates(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 
 private fun requestInstallPermission(context: Context) {
-    runCatching {
+    val _ = runCatching {
         context.startActivity(
             Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -3911,7 +3913,7 @@ private fun GridMeasurementSection(
                 val deferred = media.stagedDeferred[previous]
                 media.forget(previous)
                 media.uris = media.uris.filterNot { it == previous }
-                AppScope.io.launch { runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } } }
+                AppScope.io.launch { val _ = runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } } }
             }
         }
         capturedUris = capturedUris + (group to uri)
@@ -3953,7 +3955,7 @@ private fun GridMeasurementSection(
         val deferred = media.stagedDeferred[uri]
         media.forget(uri)
         media.uris = media.uris.filterNot { it == uri }
-        AppScope.io.launch { runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } } }
+        AppScope.io.launch { val _ = runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } } }
         capturedUris = capturedUris - group
         status = status - group
     }
@@ -4399,19 +4401,14 @@ private fun maskAadhaar(value: String?): String? {
     return "XXXX XXXX ${digits.takeLast(4)}"
 }
 
-private object AadhaarGroupingTransformation : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        val digits = text.text
-        val grouped = digits.chunked(4).joinToString(" ")
-        val mapping = object : OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int =
-                (offset + ((offset - 1) / 4).coerceIn(0, 2)).coerceIn(0, grouped.length)
+private val AadhaarGrouping = OutputTransformation {
+    if (length > 8) insert(8, " ")
+    if (length > 4) insert(4, " ")
+}
 
-            override fun transformedToOriginal(offset: Int): Int =
-                (offset - (offset / 5).coerceIn(0, 2)).coerceIn(0, digits.length)
-        }
-        return TransformedText(AnnotatedString(grouped), mapping)
-    }
+private val AadhaarDigits = InputTransformation {
+    val digits = asCharSequence().filter { it in '0'..'9' }.take(AADHAAR_LENGTH).toString()
+    if (digits != asCharSequence().toString()) replace(0, length, digits)
 }
 
 @Composable
@@ -4426,8 +4423,9 @@ private fun ArtisanAadhaarField(
 ) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedTextField(
-            value = value,
-            onValueChange = { input -> onValueChange(input.filter { it in '0'..'9' }.take(AADHAAR_LENGTH)) },
+            state = rememberSyncedTextFieldState(value, onValueChange),
+            inputTransformation = AadhaarDigits,
+            outputTransformation = AadhaarGrouping,
             label = { Text(if (required) "Aadhaar number *" else "Aadhaar number") },
             placeholder = { Text("1234 5678 9012") },
             isError = error != null,
@@ -4448,9 +4446,8 @@ private fun ArtisanAadhaarField(
                     )
                 }
             },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            visualTransformation = AadhaarGroupingTransformation,
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester)
@@ -4577,7 +4574,7 @@ internal fun AudioClipRecorder(
     val heldBy by com.fieldrepository.app.legacyrecording.LegacyTake.holder.collectAsState()
     LaunchedEffect(heldBy) {
         if (recorder != null && heldBy !== takeOwner) {
-            runCatching { finaliseTake() }
+            val _ = runCatching { finaliseTake() }
             phase = RecPhase.RECORDED
         }
     }
@@ -4589,7 +4586,7 @@ internal fun AudioClipRecorder(
     }
 
     DisposableEffect(Unit) {
-        onDispose { runCatching { finaliseTake() } }
+        onDispose { val _ = runCatching { finaliseTake() } }
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -4740,7 +4737,7 @@ private fun MediaCaptureSection(
     DisposableEffect(Unit) {
         onDispose {
             if (recording) {
-                runCatching { stopHeldTake(context)?.let { file -> media.uris = media.uris + uriForFile(context, file) } }
+                val _ = runCatching { stopHeldTake(context)?.let { file -> media.uris = media.uris + uriForFile(context, file) } }
                 recorder = null
                 recording = false
             }
@@ -4749,7 +4746,7 @@ private fun MediaCaptureSection(
     val heldBy by com.fieldrepository.app.legacyrecording.LegacyTake.holder.collectAsState()
     LaunchedEffect(heldBy) {
         if (recording && heldBy !== heldTakeOwner) {
-            runCatching { stopHeldTake(context)?.let { file -> media.uris = media.uris + uriForFile(context, file) } }
+            val _ = runCatching { stopHeldTake(context)?.let { file -> media.uris = media.uris + uriForFile(context, file) } }
             recorder = null
             recordingFile = null
             recording = false
@@ -4967,7 +4964,7 @@ private fun MediaCaptureSection(
                             media.forget(uri)
                             media.uris = media.uris.filterNot { it == uri }
                             AppScope.io.launch {
-                                runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } }
+                                val _ = runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } }
                             }
                         }
                     )
@@ -4995,7 +4992,7 @@ private fun MediaCaptureSection(
                             media.stagedFailed = emptySet()
                             media.uris = emptyList()
                             AppScope.io.launch {
-                                pending.forEach { d -> runCatching { d.await()?.let { repository.deleteStaged(it.objectKey) } } }
+                                pending.forEach { d -> val _ = runCatching { d.await()?.let { repository.deleteStaged(it.objectKey) } } }
                             }
                         }
                     ) { Text("Clear attachments", color = tileInk, fontWeight = FontWeight.SemiBold) }
@@ -5928,29 +5925,29 @@ private fun ArtisanForm(
         phoneError = null
         if (email.isNotBlank() && !EMAIL_RE.matches(email.trim())) {
             emailError = "Enter a valid email."
-            runCatching { emailFocus.requestFocus() }
+            val _ = runCatching { emailFocus.requestFocus() }
             onError("Fix the email highlighted above."); return
         }
         emailError = null
         if (aadhaarRequired && aadhaar.isBlank()) {
             aadhaarError = "Enter the 12-digit Aadhaar number."
-            runCatching { aadhaarFocus.requestFocus() }
+            val _ = runCatching { aadhaarFocus.requestFocus() }
             onError("Aadhaar number required."); return
         }
         if (!notSharedHonoured) aadhaarValidationError(aadhaar)?.let { msg ->
             aadhaarError = msg
-            runCatching { aadhaarFocus.requestFocus() }
+            val _ = runCatching { aadhaarFocus.requestFocus() }
             onError("Fix the Aadhaar number highlighted above."); return
         }
         aadhaarError = null
         if (pehchanAvailable == null && !isEdit) {
             pehchanError = "Answer whether the artisan has a Pehchan card."
-            runCatching { pehchanFocus.requestFocus() }
+            val _ = runCatching { pehchanFocus.requestFocus() }
             onError("Answer the Pehchan card question."); return
         }
         if (pehchanAvailable == true && pehchanNumber.isBlank()) {
             pehchanError = "Enter the Pehchan Card number, or set the card to 'No'."
-            runCatching { pehchanFocus.requestFocus() }
+            val _ = runCatching { pehchanFocus.requestFocus() }
             onError("Fix the Pehchan Card details."); return
         }
         pehchanError = null
@@ -7783,7 +7780,7 @@ private fun ProcessForm(
     fun submit() {
         nameError = null; productError = null; stepsError = null; preMediaError = null; artisanError = null
         var firstInvalid = false
-        if (name.isBlank()) { nameError = REQUIRED_FIELD_SENTENCE; if (!firstInvalid) { firstInvalid = true; runCatching { nameFocus.requestFocus() } } }
+        if (name.isBlank()) { nameError = REQUIRED_FIELD_SENTENCE; if (!firstInvalid) { firstInvalid = true; val _ = runCatching { nameFocus.requestFocus() } } }
         if (artisanId.isBlank()) artisanError = "Please select an artisan"
         if (productId.isBlank()) productError = "Please select a product"
         if (preProcessAvailable && preMedia.uris.isEmpty() && (editing?.media?.isEmpty() != false)) {
@@ -12087,7 +12084,7 @@ private fun QuestionnaireForm(
         val deferred = qMedia.stagedDeferred[uri]
         qMedia.forget(uri)
         qMedia.uris = qMedia.uris.filterNot { it == uri }
-        AppScope.io.launch { runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } } }
+        AppScope.io.launch { val _ = runCatching { deferred?.await()?.let { repository.deleteStaged(it.objectKey) } } }
     }
     fun addClip(key: String, uri: Uri) {
         questionAudio = questionAudio + (key to ((questionAudio[key] ?: emptyList()) + uri))
@@ -13729,7 +13726,7 @@ private fun WorkshopAssignmentCard(
     LaunchedEffect(Unit) {
         runCatching { workshops = repository.workshopsByOccurrence() }
             .onFailure { onError(it.apiErrorMessage("Unable to load workshops")) }
-        runCatching { levels = repository.workshopAccessLevels() }
+        val _ = runCatching { levels = repository.workshopAccessLevels() }
     }
 
     fun loadRoster(workshopId: String) {
@@ -13909,7 +13906,7 @@ private fun WorkshopAccessScreen(
         loading = true
         runCatching { workshops = repository.workshopsByOccurrence() }
             .onFailure { onError(it.apiErrorMessage("Unable to load workshops")) }
-        runCatching { levels = repository.workshopAccessLevels() }
+        val _ = runCatching { levels = repository.workshopAccessLevels() }
         loadMine()
         loading = false
     }
@@ -14029,7 +14026,7 @@ private fun WorkshopAccessQueueCard(
         }
     }
     LaunchedEffect(showAll) { refresh() }
-    LaunchedEffect(Unit) { runCatching { levels = repository.workshopAccessLevels() } }
+    LaunchedEffect(Unit) { val _ = runCatching { levels = repository.workshopAccessLevels() } }
 
     fun decide(row: WorkshopAssignmentDto, status: String) {
         scope.launch {
@@ -15094,7 +15091,7 @@ private fun validateRequired(checks: List<RequiredCheck>): Boolean {
     val missing = checks.filter { it.isBlank }
     if (missing.isEmpty()) return true
     missing.forEach { it.setError(REQUIRED_FIELD_SENTENCE) }
-    runCatching { missing.first().focus.requestFocus() }
+    val _ = runCatching { missing.first().focus.requestFocus() }
     return false
 }
 
@@ -15145,7 +15142,7 @@ private fun openUri(context: Context, uri: Uri, mimeType: String?) {
         }
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    runCatching {
+    val _ = runCatching {
         context.startActivity(Intent.createChooser(intent, "Open media"))
     }
 }
@@ -15157,7 +15154,7 @@ private fun mediaDurationHHMMSS(context: Context, uri: Uri): String {
             retriever.setDataSource(context, uri)
             retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
         } finally {
-            runCatching { retriever.release() }
+            val _ = runCatching { retriever.release() }
         }
     }.getOrDefault(0L)
     val totalSeconds = ms / 1000

@@ -40,7 +40,7 @@ object OfflineReadCache {
 
     fun clear(): Job {
         val all = synchronized(this) { caches.values.toList() }
-        return AppScope.io.launch(Dispatchers.IO) { all.forEach { runCatching { it.evictAll() } } }
+        return AppScope.io.launch(Dispatchers.IO) { all.forEach { val _ = runCatching { it.evictAll() } } }
     }
 
     private fun fallBackToCache(chain: Interceptor.Chain): Response {

@@ -90,7 +90,7 @@ private fun Context.scanHostActivity(): Activity? {
 }
 
 private fun Context.openScanAppSettings() {
-    runCatching {
+    val _ = runCatching {
         startActivity(
             Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),

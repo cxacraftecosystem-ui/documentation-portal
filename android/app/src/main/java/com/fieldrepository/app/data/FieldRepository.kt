@@ -458,8 +458,8 @@ class FieldRepository(
     fun logout(context: Context? = null) {
         val signedOut = tokenStore.getUser()?.id
         tokenStore.clear()
-        if (context != null) runCatching { NotificationSync.signOut(context, signedOut) }
-        if (context != null) runCatching { com.fieldrepository.app.explorer.data.ExplorerDownloads.forgetAll(context) }
+        if (context != null) { val _ = runCatching { NotificationSync.signOut(context, signedOut) } }
+        if (context != null) { val _ = runCatching { com.fieldrepository.app.explorer.data.ExplorerDownloads.forgetAll(context) } }
         OfflineReadCache.clear()
         PreviewCache.clear()
     }
@@ -1046,7 +1046,7 @@ class FieldRepository(
 
     suspend fun downloadApk(context: Context, url: String, versionCode: Int): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-        dir.listFiles()?.forEach { runCatching { it.delete() } }
+        dir.listFiles()?.forEach { val _ = runCatching { it.delete() } }
         val out = File(dir, "field-repository-v$versionCode.apk")
         val request = Request.Builder().url(url).get().build()
         storageClient.newCall(request).execute().use { response ->
@@ -1348,7 +1348,7 @@ class FieldRepository(
         val ndjson = response.isSuccessful && body != null &&
             ManifestStream.isNdjson(response.headers()["Content-Type"])
         if (!ndjson) {
-            runCatching { body?.close() }
+            val _ = runCatching { body?.close() }
             val (files, total, truncated) = buffered()
             for (entry in files) onEntry(entry, total)
             return ManifestOutcome(total = total, truncated = truncated, unreadable = 0)
@@ -1398,7 +1398,7 @@ class FieldRepository(
                     zip.closeEntry()
                 }.onFailure {
                     failed++
-                    runCatching { zip.closeEntry() }
+                    val _ = runCatching { zip.closeEntry() }
                 }
                 written++
                 onProgress(written, if (announced >= 0) announced else written)
@@ -1471,7 +1471,7 @@ class FieldRepository(
                     zip.closeEntry()
                 }.onFailure {
                     failed++
-                    runCatching { zip.closeEntry() }
+                    val _ = runCatching { zip.closeEntry() }
                 }
                 written++
                 onProgress(written, if (announced >= 0) announced else written)
@@ -2269,7 +2269,7 @@ class FieldRepository(
 
     suspend fun syncOutbox(context: Context): Int {
         if (sweptStagedObjects.compareAndSet(false, true)) {
-            AppScope.io.launch { runCatching { sweepStagedObjects(context) } }
+            AppScope.io.launch { val _ = runCatching { sweepStagedObjects(context) } }
         }
         return syncMutex.withLock {
             val queue = OfflineOutbox.all(context).replayableBy(currentUserId())
@@ -2685,7 +2685,7 @@ class FieldRepository(
 
     private suspend fun executeCancellable(call: Call): Response =
         suspendCancellableCoroutine { continuation ->
-            continuation.invokeOnCancellation { runCatching { call.cancel() } }
+            continuation.invokeOnCancellation { val _ = runCatching { call.cancel() } }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
                     if (continuation.isActive) continuation.resumeWithException(e)
@@ -2759,7 +2759,7 @@ class FieldRepository(
         return UploadSource(
             size = temp.length(),
             open = { FileInputStream(temp) },
-            cleanup = { runCatching { temp.delete() } }
+            cleanup = { val _ = runCatching { temp.delete() } }
         )
     }
 

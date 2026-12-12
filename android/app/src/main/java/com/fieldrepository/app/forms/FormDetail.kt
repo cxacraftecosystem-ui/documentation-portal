@@ -189,7 +189,7 @@ fun FormDetailScreen(
                     val copy = FormBundles.of(f).let { it.copy(form = it.form.copy(title = f.title + " (copy)")) }
                     val id = v2.outbox.queueBundle(copy, user?.id, bundleId = null)
                     OutboxSyncWorker.schedule(context)
-                    if (ConnectivityObserver.isOnline(context)) runCatching { v2.sync() }
+                    if (ConnectivityObserver.isOnline(context)) { val _ = runCatching { v2.sync() } }
                     message = FormsCopy.REUSED
                     id?.let { v2.outbox.resolveFormId(it) ?: it }?.let(onOpenForm)
                 }
@@ -210,7 +210,7 @@ fun FormDetailScreen(
             }
             if (actions.restore) Pill(FormsCopy.RESTORE, enabled = online) {
                 act("Couldn't restore the form.") {
-                    runCatching { v2.api.restoreForm(formId) }.getOrElse { v2.api.patchForm(formId, buildJsonObject { put("isActive", JsonPrimitive(true)) }) }
+                    val _ = runCatching { v2.api.restoreForm(formId) }.getOrElse { v2.api.patchForm(formId, buildJsonObject { put("isActive", JsonPrimitive(true)) }) }
                     message = FormsCopy.RESTORED
                 }
             }

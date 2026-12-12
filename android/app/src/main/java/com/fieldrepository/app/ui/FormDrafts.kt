@@ -100,7 +100,7 @@ class FormDraft internal constructor(
         bindings.mapNotNull { (key, binding) -> runCatching { binding.save() }.getOrNull()?.let { key to it } }.toMap()
 
     internal fun restore(fields: Map<String, JsonElement>) {
-        fields.forEach { (key, value) -> bindings[key]?.let { runCatching { it.restore(value) } } }
+        fields.forEach { (key, value) -> bindings[key]?.let { val _ = runCatching { it.restore(value) } } }
     }
 
     internal var onClear: (() -> Unit)? = null
@@ -157,7 +157,7 @@ fun rememberFormDraft(
         draft.copies.clear()
         if (draft.recordId == null) draft.recordKey = draft.newKey()
         com.fieldrepository.app.data.AppScope.io.launch {
-            runCatching { DraftStore.delete(context, account, kind, key) }
+            val _ = runCatching { DraftStore.delete(context, account, kind, key) }
         }
     }
     LaunchedEffect(draft) {
@@ -275,7 +275,7 @@ fun DraftOfferCard(draft: FormDraft) {
             OutlinedButton(onClick = {
                 draft.offer = null
                 draft.decided = true
-                scope.launch { runCatching { DraftStore.delete(context, draft.account, draft.kind, offer.recordKey) } }
+                scope.launch { val _ = runCatching { DraftStore.delete(context, draft.account, draft.kind, offer.recordKey) } }
             }) { Text("Discard") }
         }
     }

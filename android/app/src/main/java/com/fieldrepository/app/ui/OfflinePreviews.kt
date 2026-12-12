@@ -51,7 +51,7 @@ internal class PreviewKeeper(
         }
         launch {
             val bytes = encode() ?: return@launch
-            runCatching { store(pass, mediaId, bytes) }
+            val _ = runCatching { store(pass, mediaId, bytes) }
         }
     }
 }

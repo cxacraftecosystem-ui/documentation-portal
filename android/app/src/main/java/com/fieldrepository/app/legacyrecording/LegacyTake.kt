@@ -106,7 +106,7 @@ object LegacyTake {
         owner = Unowned
         _holder.value = null
         val stopped = runCatching { rec.stop() }.isSuccess
-        runCatching { rec.release() }
+        val _ = runCatching { rec.release() }
         MicLock.release(this)
         if (!stopped) {
             out?.delete()

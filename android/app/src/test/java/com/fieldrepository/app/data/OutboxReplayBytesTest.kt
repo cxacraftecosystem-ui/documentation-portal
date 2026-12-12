@@ -50,7 +50,7 @@ class OutboxReplayBytesTest {
         runBlocking {
             val key = "4f1d2c7e-0000-4000-8000-0000000000aa"
             sent.clear()
-            runCatching { online(key) }
+            val _ = runCatching { online(key) }
             val entry = PendingEntry(
                 id = "e1",
                 type = type,
@@ -59,7 +59,7 @@ class OutboxReplayBytesTest {
                 createdAt = "2026-10-17T09:00:00Z",
                 idempotencyKey = key
             )
-            runCatching { repository.createFromEntry(entry) }
+            val _ = runCatching { repository.createFromEntry(entry) }
             assertEquals("$type: two requests expected", 2, sent.size)
             val (first, replay) = sent
             assertEquals("$type: same path", first.url, replay.url)

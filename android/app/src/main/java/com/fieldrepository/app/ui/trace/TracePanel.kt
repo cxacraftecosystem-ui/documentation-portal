@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.SliderState
 import com.fieldrepository.app.ui.FieldCircularProgressIndicator
 import androidx.compose.material3.Icon
 import com.fieldrepository.app.ui.FieldLinearProgressIndicator
@@ -1094,8 +1095,10 @@ private fun TraceSliderRow(
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         TraceRowHeading(control.label, traceFormatValue(live, control.step), changed)
+        val travelState = remember { SliderState(value = travel) }
+        travelState.value = travel
         Slider(
-            value = travel,
+            state = travelState,
             onValueChange = { travel = it },
             onValueChangeFinished = { onPatch(control.patch(control.valueAt(travel))) },
             modifier = Modifier
@@ -1104,7 +1107,6 @@ private fun TraceSliderRow(
                     stateDescription = "${control.label}, ${traceFormatValue(live, control.step)}"
                 },
             enabled = enabled,
-            valueRange = 0f..1f,
         )
         TraceRowTail(control, inactive)
     }

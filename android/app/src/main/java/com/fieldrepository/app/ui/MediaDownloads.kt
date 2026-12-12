@@ -183,7 +183,7 @@ suspend fun saveToDownloads(context: Context, source: Uri, fileName: String, mim
             resolver.update(target, values, null, null)
             target
         } catch (error: Throwable) {
-            runCatching { resolver.delete(target, null, null) }
+            val _ = runCatching { resolver.delete(target, null, null) }
             throw error
         }
     }

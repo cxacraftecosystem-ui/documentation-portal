@@ -411,7 +411,7 @@ fun ArtisanQuestionnairePanel(answers: List<ArtisanAnswerDto>, loading: Boolean,
                     if (wanted != null) {
                         LaunchedEffect(wanted, answers.size) {
                             kotlinx.coroutines.delay(150)
-                            runCatching { focus.bringIntoView() }
+                            val _ = runCatching { focus.bringIntoView() }
                         }
                     }
                 }

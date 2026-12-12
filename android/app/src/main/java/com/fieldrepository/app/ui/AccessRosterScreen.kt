@@ -333,13 +333,12 @@ fun AccessRosterScreen(
                 }
                 Text(accessSignInNote(signIn), color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
                 if (signIn == AccessSignIn.PASSWORD) {
-                    OutlinedTextField(
+                    PasswordField(
                         value = newPassword,
                         onValueChange = { newPassword = it },
                         label = { Text("Password") },
                         supportingText = { Text(passwordRuleLine()) },
-                        singleLine = true,
-                        visualTransformation = passwordTransformation(revealNew),
+                        revealed = revealNew,
                         trailingIcon = { PasswordRevealIcon(revealNew, { revealNew = !revealNew }) },
                         modifier = Modifier.fillMaxWidth()
                     )

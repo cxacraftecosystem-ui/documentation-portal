@@ -59,7 +59,7 @@ object FormDownloads {
                 values.put(MediaStore.Downloads.IS_PENDING, 0)
                 resolver.update(uri, values, null, null)
             } catch (error: Throwable) {
-                runCatching { resolver.delete(uri, null, null) }
+                val _ = runCatching { resolver.delete(uri, null, null) }
                 throw error
             }
             return "Downloads/$name"

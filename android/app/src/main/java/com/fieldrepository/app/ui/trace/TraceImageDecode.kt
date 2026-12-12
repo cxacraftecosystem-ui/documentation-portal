@@ -94,7 +94,7 @@ internal suspend fun traceDecodeForDisplay(
     val resolver = context.contentResolver
 
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    runCatching {
+    val _ = runCatching {
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
     }
     val storedWidth = bounds.outWidth

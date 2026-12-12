@@ -190,7 +190,7 @@ private fun twoStepDate(iso: String): String {
 }
 
 private fun discardSetup(repository: FieldRepository) {
-    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { runCatching { repository.cancelTwoFactorSetup() } }
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { val _ = runCatching { repository.cancelTwoFactorSetup() } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -236,7 +236,7 @@ fun TwoStepVerificationScreen(
         runCatching { repository.twoFactorStatus() }
             .onSuccess { answer ->
                 status = if (!answer.enabled && answer.pending) {
-                    runCatching { repository.cancelTwoFactorSetup() }
+                    val _ = runCatching { repository.cancelTwoFactorSetup() }
                     answer.copy(pending = false)
                 } else {
                     answer
@@ -291,7 +291,7 @@ fun TwoStepVerificationScreen(
     fun cancelSetup() {
         go(TwoStepStep.Idle)
         scope.launch {
-            runCatching { repository.cancelTwoFactorSetup() }
+            val _ = runCatching { repository.cancelTwoFactorSetup() }
             reload()
         }
     }

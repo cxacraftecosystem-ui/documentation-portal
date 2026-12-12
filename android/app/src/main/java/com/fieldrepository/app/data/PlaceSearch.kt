@@ -205,7 +205,7 @@ suspend fun searchPlaces(
 
     val body = suspendCancellableCoroutine { continuation ->
         val call = placeSearchClient.newCall(request)
-        continuation.invokeOnCancellation { runCatching { call.cancel() } }
+        continuation.invokeOnCancellation { val _ = runCatching { call.cancel() } }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
                 if (continuation.isActive) continuation.resumeWithException(PlaceSearchException(null, e.message ?: "No answer"))
