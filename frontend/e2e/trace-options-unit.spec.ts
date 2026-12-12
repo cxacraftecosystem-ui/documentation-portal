@@ -283,8 +283,12 @@ test.describe("inactiveReason, whose every arm was read off engine/pipeline.ts",
 
     const steady = applyParamPatch(defaults, { output: { modulateWidth: false } }, sanitizeTraceParams);
     const varying = applyParamPatch(defaults, { output: { modulateWidth: true } }, sanitizeTraceParams);
-    expect(inactiveReason("output.widthScale", steady)).toContain("Vary width");
+    expect(inactiveReason("output.widthScale", steady)).toContain("Pen pressure");
     expect(inactiveReason("output.widthScale", varying)).toBeNull();
+    expect(inactiveReason("output.modulateWidth", varying)).toBeNull();
+    const outlined = choose(varying, "output.vectorMode", "OUTLINE");
+    expect(inactiveReason("output.modulateWidth", outlined)).toContain("Outline mode");
+    expect(inactiveReason("output.widthScale", outlined)).toContain("Outline mode");
   });
 
   test("pruning reports BOTH conditions that can make it inert", () => {
