@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.foundation.BorderStroke
@@ -208,7 +209,7 @@ const val TILE_OUTLINE_ALPHA = 0.72f
 
 private data class SavedCopy(val uri: Uri, val name: String, val mimeType: String, val nonce: Long)
 
-enum class MediaAction { DOWNLOAD, RETRY }
+enum class MediaAction { DOWNLOAD, RETRY, CLEAN }
 
 @Composable
 fun MediaActionButton(
@@ -233,7 +234,7 @@ fun MediaActionButton(
     }
     val dark = MaterialTheme.field.isDark
     val (container, content, edge) = when (action) {
-        MediaAction.DOWNLOAD ->
+        MediaAction.DOWNLOAD, MediaAction.CLEAN ->
             if (dark) Triple(FieldPalette.Purple900, FieldPalette.Purple100, FieldPalette.Purple700)
             else Triple(FieldPalette.Purple100, FieldPalette.Purple800, FieldPalette.Purple200)
         MediaAction.RETRY ->
@@ -254,13 +255,21 @@ fun MediaActionButton(
 @Composable
 private fun MediaActionLabel(action: MediaAction, text: String?) {
     Icon(
-        if (action == MediaAction.DOWNLOAD) Icons.Filled.Download else Icons.Filled.Refresh,
+        when (action) {
+            MediaAction.DOWNLOAD -> Icons.Filled.Download
+            MediaAction.RETRY -> Icons.Filled.Refresh
+            MediaAction.CLEAN -> Icons.Filled.AutoFixHigh
+        },
         contentDescription = null,
         modifier = Modifier.size(18.dp)
     )
     Spacer(Modifier.width(8.dp))
     Text(
-        text ?: if (action == MediaAction.DOWNLOAD) "Download" else "Retry",
+        text ?: when (action) {
+            MediaAction.DOWNLOAD -> "Download"
+            MediaAction.RETRY -> "Retry"
+            MediaAction.CLEAN -> com.fieldrepository.app.data.CleanPhotoCopy.ACTION
+        },
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1

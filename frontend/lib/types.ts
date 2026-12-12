@@ -267,7 +267,23 @@ export type MediaFile = {
   transcriptEditedById?: string | null;
   uploadedBy?: User | null;
   createdAt: string;
+  derivedFromId?: string | null;
+  derivation?: MediaDerivation | null;
+  derivedCopyIds?: string[] | null;
 };
+
+export type MediaDerivation = {
+  method: "CLEAN_PHOTO";
+  engineVersion: string;
+  params: Record<string, unknown>;
+  sigmaYBefore?: number | null;
+  sigmaYAfter?: number | null;
+  flattened?: boolean | null;
+  originalUploadedById?: string | null;
+  [key: string]: unknown;
+};
+
+export type DerivationPayload = Readonly<Record<string, unknown>>;
 
 export type ProductDocumentation = {
   editAccess?: EditAccess | null;
