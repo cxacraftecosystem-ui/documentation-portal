@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1.7
 
-ARG NODE_VERSION=26
+ARG NODE_VERSION=26.15.0
 
 
-FROM node:${NODE_VERSION}-alpine AS deps
+FROM node:${NODE_VERSION}-alpine3.25 AS deps
 
 WORKDIR /app
 
@@ -14,7 +14,7 @@ RUN node -e 'const want = require("./package.json").engines?.node; const have = 
 RUN npm ci --no-audit --no-fund
 
 
-FROM node:${NODE_VERSION}-alpine AS builder
+FROM node:${NODE_VERSION}-alpine3.25 AS builder
 
 WORKDIR /app
 
@@ -46,7 +46,7 @@ ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
 RUN npm run build
 
 
-FROM node:${NODE_VERSION}-alpine AS runtime
+FROM node:${NODE_VERSION}-alpine3.25 AS runtime
 
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

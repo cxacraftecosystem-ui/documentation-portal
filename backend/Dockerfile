@@ -3,7 +3,7 @@
 ARG INSTALL_FFMPEG=false
 
 
-FROM python:3.15-slim-trixie AS builder
+FROM python:3.15.3-slim-trixie AS builder
 
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -24,7 +24,7 @@ COPY backend/requirements.lock ./requirements.lock
 RUN pip install --no-cache-dir -r requirements.lock
 
 
-FROM node:26-trixie-slim AS node
+FROM node:26.15.0-trixie-slim AS node
 
 FROM builder AS prisma
 
@@ -60,7 +60,7 @@ RUN chmod 0755 /usr/local/bin/entrypoint.sh
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 
 
-FROM python:3.15-slim-trixie AS runtime
+FROM python:3.15.3-slim-trixie AS runtime
 
 ARG INSTALL_FFMPEG
 

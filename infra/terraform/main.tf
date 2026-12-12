@@ -19,7 +19,7 @@
 # makes every `init` resolve the same provider build, and it holds no secrets.
 ###############################################################################
 
-# Versions, as of 2026-10-09: Terraform 1.16.5 and hashicorp/aws 6.68.0 were the latest
+# Versions, as of 2026-12-12: Terraform 1.17.3 and hashicorp/aws 6.75.0 are the latest
 # releases. The floors below are those lines, and .terraform.lock.hcl (committed, with hashes
 # for linux, macOS and Windows on amd64 and arm64) pins the exact provider build; Dependabot's
 # terraform entry proposes the next one. Refresh the lock by hand with
@@ -33,9 +33,9 @@
 # .env reaches the box through the deploy workflow, never through this file — so that is acceptable,
 # and it must stay that way.
 terraform {
-  # 1.16.5 is the floor, as in designer-portal: the state is shared in S3, so a binary older than
+  # 1.17.3 is the floor, as in designer-portal: the state is shared in S3, so a binary older than
   # the one that last wrote it should not be the next to write it. `use_lockfile` needs >= 1.10.
-  required_version = ">= 1.16.5"
+  required_version = ">= 1.17.3"
 
   # The state lives in this portal's own media bucket under tfstate/, like designer-portal's.
   backend "s3" {
@@ -49,7 +49,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.68"
+      version = "~> 6.75"
     }
   }
 }
