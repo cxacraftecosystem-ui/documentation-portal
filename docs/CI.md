@@ -324,7 +324,7 @@ one is the thing to argue about in review.
   add the step.
 - **No Playwright end-to-end.** It needs a running app and real credentials. See §5.
 - **The database-backed backend tests run in their own job**, `Backend database tests` (`backend-db`,
-  since 2026-10-19), against a throwaway `pgvector/pgvector:pg17` service container: every Prisma
+  since 2026-10-19), against a throwaway `pgvector/pgvector:0.8.7-pg17-trixie` service container: every Prisma
   migration is applied to an empty database (and to a second one for the questionnaire backfill test,
   which deletes every legacy row), the opt-in variables each module reads are set to loopback
   placeholders, and the step fails if any test still skips on one of those gates. `Backend tests`
