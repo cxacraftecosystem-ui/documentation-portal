@@ -127,6 +127,30 @@ async function traceThePhoto(page: Page) {
   await expect(page.getByTestId("trace-export-size")).toBeVisible({ timeout: TRACE_MS });
 }
 
+async function sideways(page: Page, card: Locator): Promise<string> {
+  const cardRight = await card.evaluate((node) => node.getBoundingClientRect().right);
+  return page.evaluate((right) => {
+    const limit = document.documentElement.clientWidth;
+    const over = document.documentElement.scrollWidth - limit;
+    const gutter = limit - right;
+    if (over <= 0 && gutter >= 16) return "";
+    const describe = (node: Element) => {
+      const rect = node.getBoundingClientRect();
+      const name = `${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ""}.${String(node.getAttribute("class") ?? "").slice(0, 90)}`;
+      return `${name} left=${Math.round(rect.left)} right=${Math.round(rect.right)} width=${Math.round(rect.width)} "${(node.textContent ?? "").trim().slice(0, 30)}"`;
+    };
+    const past = Array.from(document.querySelectorAll("body *")).filter(
+      (node) => node.getBoundingClientRect().right > limit - 16 && node.getBoundingClientRect().width > 0
+    );
+    const leaves = past
+      .filter((node) => !Array.from(node.children).some((child) => past.includes(child)))
+      .sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)
+      .slice(0, 10)
+      .map(describe);
+    return `At ${limit}px the page scrolls ${over}px sideways and the size card leaves a ${Math.round(gutter)}px gutter. Widest elements past the gutter: ${leaves.join(" || ")}`;
+  }, cardRight);
+}
+
 for (const width of WIDTHS) {
   test(`impl ${BOARD} ${width}`, async ({ browser }) => {
     test.setTimeout(TRACE_MS * 2);
@@ -136,6 +160,7 @@ for (const width of WIDTHS) {
       const card = page.getByTestId("trace-export-size-card");
       await expect(page.getByTestId("trace-export-size")).toHaveText("Not to scale");
       await shootAround(page, `${width}-not-to-scale`, card);
+      expect.soft(await sideways(page, card)).toBe("");
 
       await card.getByRole("button", { name: "Set scale" }).click();
       const measure = page.getByTestId("photo-scale-reference");
@@ -163,6 +188,7 @@ for (const width of WIDTHS) {
       await expect(page.getByTestId("trace-export-size")).toHaveText(/^\d+(\.\d)? × \d+(\.\d)? mm$/);
       await expect(card.getByRole("button", { name: "Change scale" })).toBeVisible();
       await shootAround(page, `${width}-scaled`, card);
+      expect.soft(await sideways(page, card)).toBe("");
     } finally {
       await close();
     }
