@@ -800,7 +800,7 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
 
   const sizeCard =
     result === null ? null : (
-      <div className="grid gap-3" data-testid="trace-export-size-card">
+      <div className="mb-3 grid gap-3" data-testid="trace-export-size-card">
         <div className="grid gap-3 rounded-md border border-line-200 bg-card p-3 sm:flex sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <span

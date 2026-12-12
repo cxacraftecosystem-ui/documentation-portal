@@ -379,6 +379,15 @@ export function RecordPhotoMeasure({
         onPointerCancel={() => {
           if (dragging.current === id) dragging.current = null;
         }}
+        onClick={() => {
+          if (disabled || mark.placed) return;
+          setMarks((current) => {
+            const existing = current[id];
+            return existing && !existing.placed ? { ...current, [id]: { ...existing, placed: true } } : current;
+          });
+          const index = needed.indexOf(id);
+          if (index >= 0 && index < needed.length - 1) setActive(needed[index + 1]);
+        }}
         onKeyDown={(event) => {
           const step = event.shiftKey ? 10 : 1;
           const delta: Record<string, Point> = {

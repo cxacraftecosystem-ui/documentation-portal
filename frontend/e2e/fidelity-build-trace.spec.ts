@@ -140,13 +140,22 @@ for (const width of WIDTHS) {
       await card.getByRole("button", { name: "Set scale" }).click();
       const measure = page.getByTestId("photo-scale-reference");
       await expect(measure).toBeVisible();
-      await measure.getByRole("button", { name: "Something of a known size" }).click();
+      const known = measure.getByRole("button", { name: "Something of a known size" });
+      await known.click();
+      await expect(known).toHaveAttribute("aria-pressed", "true");
       await measure.getByRole("button", { name: "Scale card, 100 mm" }).click();
+      await expect(measure.getByRole("spinbutton", { name: "Reference length" })).toHaveValue("100");
       const photo = measure.getByRole("img", { name: "Place marks on this photograph to measure a dimension" });
       await expect(photo).toBeVisible();
-      await measure.getByRole("button", { name: /^Reference, first end/ }).press("ArrowLeft");
-      await measure.getByRole("button", { name: /^Reference, second end/ }).press("ArrowRight");
-      await expect(measure.getByRole("button", { name: "Use this scale" })).toBeVisible();
+      const viewport = photo.locator("xpath=..");
+      const area = await viewport.boundingBox();
+      if (area === null) throw new Error("The measuring photograph has no box.");
+      await viewport.click({ position: { x: area.width * 0.25, y: area.height * 0.5 } });
+      await expect(measure.getByRole("button", { name: "R1 · placed" })).toBeVisible();
+      await viewport.click({ position: { x: area.width * 0.75, y: area.height * 0.5 } });
+      await expect(measure.getByRole("button", { name: "R2 · placed" })).toBeVisible();
+      const reads = await measure.innerText().catch(() => "nothing: the panel is gone");
+      await expect(measure.getByRole("button", { name: "Use this scale" }), `The panel reads: ${reads}`).toBeVisible();
       await shootAround(page, `${width}-set-scale`, measure);
 
       await measure.getByRole("button", { name: "Use this scale" }).click();

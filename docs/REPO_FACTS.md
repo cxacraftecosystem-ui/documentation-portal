@@ -132,7 +132,7 @@ no key is skipped wherever it sits.
 | Surface | Files | Cases | Runner |
 |---|---|---|---|
 | Backend unit (`backend/tests/`) | 293 | 3328 `def test_` | `python -m pytest -q` from `backend/` |
-| Web end-to-end (`frontend/e2e/`) | 203 | 1986 `test(` | Playwright, `frontend/playwright.config.ts` |
+| Web end-to-end (`frontend/e2e/`) | 203 | 1987 `test(` | Playwright, `frontend/playwright.config.ts` |
 | Android unit (`android/app/src/test/`) | 250 | 1870 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
 | Android instrumented | 74 | 329 `@Test` | not run in CI |
 
@@ -146,8 +146,8 @@ parametrised cases expand. Neither the backend suite nor the e2e suite is a CI g
 |---|---|---|---|---|
 | `backend/app` | 379 | 98,482 | 379 | 98,482 |
 | `frontend/app` | 95 | 17,352 | 95 | 17,352 |
-| `frontend/components` | 374 | 74,957 | 374 | 74,957 |
-| `frontend/lib` | 232 | 47,505 | 232 | 47,505 |
+| `frontend/components` | 374 | 74,966 | 374 | 74,966 |
+| `frontend/lib` | 232 | 47,513 | 232 | 47,513 |
 | `android/app/src/main/java` | 358 | 110,467 | 358 | 110,467 |
 
 Two columns because the two numbers get quoted interchangeably and disagree by however much work is
