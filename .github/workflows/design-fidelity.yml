@@ -199,6 +199,7 @@ jobs:
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.questionnaire.UploadFeedbackShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/upload.txt" 2>&1; cat "$RUNNER_TEMP/upload.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.questionnaire.FilterSheetSwipeUiTest,$APP_ID.questionnaire.HomeFabClearanceUiTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/bottom.txt" 2>&1; cat "$RUNNER_TEMP/bottom.txt"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.ui.trace.CleanPhotoShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/clean.txt" 2>&1; cat "$RUNNER_TEMP/clean.txt"
+            "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell am instrument -w -e class $APP_ID.ui.trace.TraceExportScaleShotsTest $APP_ID.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/trace.txt" 2>&1; cat "$RUNNER_TEMP/trace.txt"
             mkdir -p "$SHOTS" && "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" pull "/sdcard/Android/data/$APP_ID/files/design-fidelity/." "$SHOTS/"
             ls -R "$SHOTS"
             test -s "$SHOTS/AndroidLearnedModels/impl-android-edges-phone.png"
@@ -227,6 +228,10 @@ jobs:
             test -s "$SHOTS/AndroidHomeFab/impl-android-forms-end.png"
             test -s "$SHOTS/AndroidTicks/impl-android-marks.png"
             test -s "$SHOTS/AndroidTicks/impl-android-include-phone.png"
+            test -s "$SHOTS/AndroidTraceScale/impl-android-not-to-scale.png"
+            test -s "$SHOTS/AndroidTraceScale/impl-android-scaled.png"
+            test -s "$SHOTS/AndroidTraceScale/impl-android-not-to-scale-tablet.png"
+            test -s "$SHOTS/AndroidTraceScale/impl-android-scaled-tablet.png"
             grep -q "^OK (" "$RUNNER_TEMP/shots.txt"
             test -s "$SHOTS/takes-Main/impl-android.png"
             test -s "$SHOTS/takes-Main/impl-android-embed.png"
@@ -277,6 +282,7 @@ jobs:
             test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-list.png"
             test -s "$SHOTS/clean-AndroidCleanPhoto/impl-android-list-tablet.png"
             grep -q "^OK (" "$RUNNER_TEMP/clean.txt"
+            grep -q "^OK (" "$RUNNER_TEMP/trace.txt"
 
       - name: Keep the Android screens
         if: always()

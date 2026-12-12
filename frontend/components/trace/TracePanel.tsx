@@ -1,7 +1,7 @@
 "use client";
 
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   AlertTriangle,
   Check,
@@ -11,12 +11,23 @@ import {
   Download,
   Image as ImageIcon,
   Loader2,
+  Ruler,
   Sliders,
   Wand2,
   X
 } from "lucide-react";
 
 import { Dropdown } from "@/components/ui/Dropdown";
+import { RecordPhotoMeasure } from "@/components/media/RecordPhotoMeasure";
+import { NOT_TO_SCALE, exportSizeLabel } from "@/lib/photoScale";
+import {
+  photoScaleFor,
+  photoScaleVersion,
+  rememberPhotoScale,
+  subscribePhotoScales
+} from "@/lib/photoScaleMemory";
+import type { PhotoScale } from "@/lib/trace/engine/trueScale";
+import { traceMmPerPx } from "./traceScale";
 
 import {
   ADVANCED_COUNT,
@@ -188,6 +199,7 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
   const [difference, setDifference] = useState<string | null>(null);
   const [differenceProblem, setDifferenceProblem] = useState<string | null>(null);
   const [differenceBusy, setDifferenceBusy] = useState(false);
+  const [measuring, setMeasuring] = useState(false);
 
   const tracerRef = useRef<Tracer | null>(null);
   const weightsRef = useRef<ProgressWeights>(UNWEIGHTED);
@@ -284,6 +296,7 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
     setSource(null);
     setPixels(null);
     setEdited(null);
+    setMeasuring(false);
     resolvedRef.current = undefined;
     return pickRef.current;
   }, []);
@@ -409,6 +422,29 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
       if (retraceTimerRef.current === timer) retraceTimerRef.current = null;
     };
   }, [runtime, traceSource, params, runTrace]);
+
+  const scaleVersion = useSyncExternalStore(subscribePhotoScales, photoScaleVersion, photoScaleVersion);
+
+  const photoScale = useMemo<PhotoScale | null>(() => {
+    if (source === null || scaleVersion < 0) return null;
+    return photoScaleFor(source.blob) ?? (typeof image === "string" ? photoScaleFor(image) : null);
+  }, [source, image, scaleVersion]);
+
+  const scaleFor = useCallback(
+    (latest: SerializedTraceResult | null): number | null =>
+      traceMmPerPx(photoScale, pixels, edited !== null, latest),
+    [photoScale, pixels, edited]
+  );
+
+  const mmPerPx = useMemo(() => scaleFor(result), [scaleFor, result]);
+
+  const sizeLabel = result === null ? NOT_TO_SCALE : exportSizeLabel(result.width, result.height, mmPerPx);
+
+  function keepScale(scale: PhotoScale) {
+    if (source !== null) rememberPhotoScale(source.blob, scale);
+    if (typeof image === "string") rememberPhotoScale(image, scale);
+    setMeasuring(false);
+  }
 
   const svgInput: SvgInput | null = useMemo(() => {
     if (result === null) return null;
@@ -650,7 +686,7 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
       const note = provenanceFor(latest, source.name);
       const outcome =
         format === "svg"
-          ? exportSvgFile(input, source.name, note)
+          ? exportSvgFile(input, source.name, note, {}, scaleFor(latest))
           : await exportPngFile(input, source.name);
       if (pick !== pickRef.current || goneRef.current) return;
       if (!isExported(outcome)) {
@@ -690,12 +726,23 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
       const input = inputFrom(latest);
       const outcome =
         what === "svg"
-          ? exportSvgFile(input, source.name, provenanceFor(latest, source.name), { suffix: TRACE_SUFFIX })
+          ? exportSvgFile(
+              input,
+              source.name,
+              provenanceFor(latest, source.name),
+              { suffix: TRACE_SUFFIX },
+              scaleFor(latest)
+            )
           : what === "png"
             ? await exportPngFile(input, source.name, PNG_MAX_EDGE_PX, { suffix: RENDER_SUFFIX })
-            : await exportVectorFile(what, input, source.name, provenanceFor(latest, source.name), {
-                suffix: TRACE_SUFFIX
-              });
+            : await exportVectorFile(
+                what,
+                input,
+                source.name,
+                provenanceFor(latest, source.name),
+                { suffix: TRACE_SUFFIX },
+                scaleFor(latest)
+              );
       if (pick !== pickRef.current || goneRef.current) return;
       if (!isExported(outcome)) {
         setProblem(outcome.reason);
@@ -755,6 +802,56 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
       </h4>
     </section>
   );
+
+  const sizeCard =
+    result === null ? null : (
+      <div className="mb-3 grid gap-3" data-testid="trace-export-size-card">
+        <div className="grid gap-3 rounded-md border border-line-200 bg-card p-3 sm:flex sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300"
+            >
+              <Ruler className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="field-label">Export size</p>
+              <p
+                data-testid="trace-export-size"
+                className={
+                  mmPerPx === null
+                    ? "font-display text-lg font-bold text-ink-500"
+                    : "font-display text-lg font-bold tabular-nums text-ink-900"
+                }
+              >
+                {sizeLabel}
+              </p>
+            </div>
+          </div>
+          <ButtonRow align="end" size="sm" className="max-sm:w-full">
+            <button
+              type="button"
+              className="field-button-secondary"
+              aria-expanded={measuring}
+              onClick={() => setMeasuring((current) => !current)}
+              disabled={disabled || busy || source === null}
+            >
+              <Ruler className="h-4 w-4" aria-hidden />
+              {photoScale ? "Change scale" : "Set scale"}
+            </button>
+          </ButtonRow>
+        </div>
+        {measuring && source !== null ? (
+          <RecordPhotoMeasure
+            referenceOnly
+            photo={source.blob}
+            disabled={disabled}
+            onScale={keepScale}
+            onClose={() => setMeasuring(false)}
+          />
+        ) : null}
+      </div>
+    );
 
   const downloads = (
     <div className="mt-4 border-t border-line-200 pt-3">
@@ -1055,7 +1152,7 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
             ) : null}
 
             {styles.length > 0 ? (
-              <div className="mb-3 grid gap-3 sm:grid-cols-2">
+              <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="grid gap-1">
                   <span className="field-label">Style</span>
                   <Dropdown
@@ -1209,6 +1306,8 @@ export function TracePanel({ image, imageName, currentFileName, onAttach, disabl
               </div>
             ) : null}
 
+            {sizeCard}
+
             <div className="grid gap-1">
               <span className="field-label">Attach as</span>
               <div className="flex flex-wrap gap-2">
@@ -1329,9 +1428,9 @@ export function ControlGroups({
         const choices = CHOICES.filter((c) => c.group === group && wanted(c.key));
         if (sliders.length + toggles.length + choices.length === 0) return null;
         return (
-          <fieldset key={group} className="rounded-md border border-line-200 bg-card p-3">
+          <fieldset key={group} className="min-w-0 rounded-md border border-line-200 bg-card p-3">
             <legend className="field-label px-1">{group}</legend>
-            <div className="grid gap-3">
+            <div className="grid grid-cols-1 gap-3">
               {choices.map((spec) => (
                 <ChoiceRow
                   key={spec.key}

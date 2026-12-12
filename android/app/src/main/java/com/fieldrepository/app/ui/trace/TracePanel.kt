@@ -46,6 +46,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.fieldrepository.app.data.PhotoScaleMemory
+import com.fieldrepository.app.ui.TraceScaleReference
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -263,6 +265,8 @@ private fun TracePanelOpen(
     val exporter = rememberTraceExporter()
     val availability = runtime.availability
     val sourceName = remember(photograph) { traceDisplayName(context, photograph) }
+    val photoKey = photograph.toString()
+    var measuringScale by remember(photograph) { mutableStateOf(false) }
 
     var presets by remember { mutableStateOf<TracePresetTables?>(null) }
     var params by remember { mutableStateOf<TraceValues?>(null) }
@@ -806,7 +810,21 @@ private fun TracePanelOpen(
                     patch(control.patch(white))
                 },
                 onNeedFullResolution = { startRun(TraceRunKind.ATTACH, 0L) },
+                mmPerPx = traceMmPerPx(PhotoScaleMemory.scaleFor(photoKey), traced.scaleFrame, traced.rectified),
+                scaleSet = PhotoScaleMemory.scaleFor(photoKey) != null,
+                onSetScale = { measuringScale = !measuringScale },
             )
+            if (measuringScale) {
+                TraceScaleReference(
+                    photo = photograph,
+                    enabled = enabled,
+                    onScale = { scale ->
+                        PhotoScaleMemory.keep(photoKey, scale)
+                        measuringScale = false
+                    },
+                    onClose = { measuringScale = false },
+                )
+            }
         }
 
         tracePanelReplaceWarning(currentFileName)?.let {

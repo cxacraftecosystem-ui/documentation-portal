@@ -9,7 +9,9 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal suspend fun traceDecodeForTrace(context: Context, uri: Uri): Bitmap =
+internal class TracePhotoBitmap(val bitmap: Bitmap, val storedWidth: Int, val storedHeight: Int)
+
+internal suspend fun traceDecodeForTrace(context: Context, uri: Uri): TracePhotoBitmap =
     withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
 
@@ -52,15 +54,17 @@ internal suspend fun traceDecodeForTrace(context: Context, uri: Uri): Bitmap =
         }.getOrNull()
             ?: throw TraceHostFailure(TraceFailureKind.IMAGE_UNREADABLE, "the decoder refused it")
 
-        if (decoded.width == targetWidth && decoded.height == targetHeight) return@withContext decoded
+        if (decoded.width == targetWidth && decoded.height == targetHeight) {
+            return@withContext TracePhotoBitmap(decoded, storedWidth, storedHeight)
+        }
         val scaled = runCatching {
             Bitmap.createScaledBitmap(decoded, targetWidth, targetHeight, true)
         }.getOrNull()
         if (scaled == null || scaled === decoded) {
-            return@withContext decoded
+            return@withContext TracePhotoBitmap(decoded, storedWidth, storedHeight)
         }
         decoded.recycle()
-        scaled
+        TracePhotoBitmap(scaled, storedWidth, storedHeight)
     }
 
 private fun traceRotationTagged(context: Context, uri: Uri): Boolean {

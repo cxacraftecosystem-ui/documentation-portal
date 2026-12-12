@@ -338,6 +338,7 @@ fun traceDecodedOf(result: EngineTraceResult): TraceDecoded {
         appliedParams = traceValuesOfParams(result.appliedParams),
         autoSubjectId = result.autoSubjectId,
         suggestedStyleId = "",
+        rectified = result.rectified,
     )
 }
 
@@ -404,7 +405,8 @@ class TraceEngineRuntimeImpl internal constructor(
     ): TraceResult {
         val preview = !request.kind.isFullResolution
 
-        val source = traceDecodeForTrace(context, request.photograph)
+        val photo = traceDecodeForTrace(context, request.photograph)
+        val source = photo.bitmap
 
         val prepared = withContext(Dispatchers.Default) {
             val rgba = TracePlates.readRgba(source)
@@ -427,6 +429,14 @@ class TraceEngineRuntimeImpl internal constructor(
                 width = framed?.width ?: decodedWidth,
                 height = framed?.height ?: decodedHeight,
                 frameNote = framed?.note.orEmpty(),
+                scaleFrame = TraceScaleFrame(
+                    photoWidth = photo.storedWidth,
+                    photoHeight = photo.storedHeight,
+                    decodedWidth = decodedWidth,
+                    decodedHeight = decodedHeight,
+                    straightened = frame?.page != null,
+                    cropped = frame != null,
+                ),
             )
         }
 
@@ -456,6 +466,7 @@ class TraceEngineRuntimeImpl internal constructor(
                 sourceHeight = prepared.height,
                 frameNote = prepared.frameNote,
                 request = request,
+                scaleFrame = prepared.scaleFrame,
             )
         }
     }
@@ -466,6 +477,7 @@ private class TraceInput(
     val width: Int,
     val height: Int,
     val frameNote: String,
+    val scaleFrame: TraceScaleFrame,
 )
 
 fun traceRuntime(context: Context): TraceEngineRuntime {

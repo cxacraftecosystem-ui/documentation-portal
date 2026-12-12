@@ -179,7 +179,7 @@ export function MediaCaptureField({
   }, [files]);
 
   return (
-    <section className="grid gap-3 rounded-lg border border-line-200 bg-card p-4 shadow-sm">
+    <section className="grid grid-cols-1 gap-3 rounded-lg border border-line-200 bg-card p-4 shadow-sm">
       <div>
         <h3 className="font-display font-bold text-lg text-ink-900">{title}</h3>
         <p className="mt-1 text-sm text-ink-500">{description}</p>
