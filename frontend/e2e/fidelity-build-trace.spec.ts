@@ -92,6 +92,11 @@ async function settle(page: Page) {
 async function shootAround(page: Page, variant: string, target: Locator) {
   await target.scrollIntoViewIfNeeded();
   await settle(page);
+  await page.evaluate(() => {
+    for (const node of Array.from(document.querySelectorAll<HTMLElement>("body *"))) {
+      if (getComputedStyle(node).position === "fixed") node.style.visibility = "hidden";
+    }
+  });
   const box = await target.evaluate((node) => {
     const rect = node.getBoundingClientRect();
     return { x: rect.left + window.scrollX, y: rect.top + window.scrollY, width: rect.width, height: rect.height };
@@ -127,9 +132,38 @@ async function traceThePhoto(page: Page) {
   await expect(page.getByTestId("trace-export-size")).toBeVisible({ timeout: TRACE_MS });
 }
 
+async function widestChain(card: Locator): Promise<string> {
+  return card.evaluate((cardNode) => {
+    const describe = (node: Element) => {
+      const style = getComputedStyle(node);
+      return `${node.tagName.toLowerCase()}.${String(node.getAttribute("class") ?? "").slice(0, 70)} [${style.display} ${style.whiteSpace} min-w:${style.minWidth} w:${style.width}] "${(node.textContent ?? "").trim().slice(0, 24)}"`;
+    };
+    const minContent = (node: HTMLElement) => {
+      const before = node.style.width;
+      node.style.width = "min-content";
+      const width = node.getBoundingClientRect().width;
+      node.style.width = before;
+      return width;
+    };
+    let node = cardNode.closest("form") as HTMLElement | null;
+    const chain: string[] = [];
+    for (let depth = 0; node !== null && depth < 40; depth += 1) {
+      const kids = Array.from(node.children).filter(
+        (child): child is HTMLElement => child instanceof HTMLElement && child.getBoundingClientRect().width > 0
+      );
+      if (kids.length === 0) break;
+      const top = kids.map((child) => ({ child, width: minContent(child) })).sort((a, b) => b.width - a.width)[0];
+      chain.push(`${describe(top.child)} min=${Math.round(top.width)}`);
+      node = top.child;
+    }
+    return chain.join(" >> ");
+  });
+}
+
 async function sideways(page: Page, card: Locator): Promise<string> {
   const cardRight = await card.evaluate((node) => node.getBoundingClientRect().right);
-  return page.evaluate((right) => {
+  const chain = await widestChain(card);
+  return page.evaluate(({ right, chain: widest }) => {
     const limit = document.documentElement.clientWidth;
     const over = document.documentElement.scrollWidth - limit;
     const gutter = limit - right;
@@ -147,8 +181,8 @@ async function sideways(page: Page, card: Locator): Promise<string> {
       .sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)
       .slice(0, 10)
       .map(describe);
-    return `At ${limit}px the page scrolls ${over}px sideways and the size card leaves a ${Math.round(gutter)}px gutter. Widest elements past the gutter: ${leaves.join(" || ")}`;
-  }, cardRight);
+    return `At ${limit}px the page scrolls ${over}px sideways and the size card leaves a ${Math.round(gutter)}px gutter. Widest elements past the gutter: ${leaves.join(" || ")}. Widest min-content from the form down: ${widest}`;
+  }, { right: cardRight, chain });
 }
 
 for (const width of WIDTHS) {

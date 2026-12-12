@@ -569,7 +569,7 @@ export function RecordPhotoMeasure({
           {referenceOnly ? null : (
           <div className="grid gap-1">
             <span className="field-label">Method</span>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               {(
                 [
                   ["SCALE", "Same plane (2 marks)"],
@@ -583,8 +583,8 @@ export function RecordPhotoMeasure({
                   disabled={disabled}
                   className={
                     mode === value
-                      ? "inline-flex min-h-10 items-center rounded-md bg-purple-700 px-3 py-2 text-sm font-medium text-white"
-                      : "inline-flex min-h-10 items-center rounded-md border border-line-200 bg-card px-3 py-2 text-sm font-medium text-ink-900 hover:border-purple-300 hover:bg-purple-50"
+                      ? "inline-flex min-h-10 items-center justify-center text-center sm:justify-start sm:text-left rounded-md bg-purple-700 px-3 py-2 text-sm font-medium text-white"
+                      : "inline-flex min-h-10 items-center justify-center text-center sm:justify-start sm:text-left rounded-md border border-line-200 bg-card px-3 py-2 text-sm font-medium text-ink-900 hover:border-purple-300 hover:bg-purple-50"
                   }
                   onClick={() => {
                     setMode(value);
@@ -751,7 +751,7 @@ export function RecordPhotoMeasure({
 
           <div className="grid gap-2">
             <span className="field-label">What is the reference?</span>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               {(
                 [
                   ["GRID", "Grid squares in the photograph"],
@@ -765,8 +765,8 @@ export function RecordPhotoMeasure({
                   disabled={disabled}
                   className={
                     referenceKind === value
-                      ? "inline-flex min-h-10 items-center gap-2 rounded-md bg-purple-700 px-3 py-2 text-sm font-medium text-white"
-                      : "inline-flex min-h-10 items-center gap-2 rounded-md border border-line-200 bg-card px-3 py-2 text-sm font-medium text-ink-900 hover:border-purple-300 hover:bg-purple-50"
+                      ? "inline-flex min-h-10 items-center justify-center text-center sm:justify-start sm:text-left gap-2 rounded-md bg-purple-700 px-3 py-2 text-sm font-medium text-white"
+                      : "inline-flex min-h-10 items-center justify-center text-center sm:justify-start sm:text-left gap-2 rounded-md border border-line-200 bg-card px-3 py-2 text-sm font-medium text-ink-900 hover:border-purple-300 hover:bg-purple-50"
                   }
                   onClick={() => setReferenceKind(value)}
                 >
