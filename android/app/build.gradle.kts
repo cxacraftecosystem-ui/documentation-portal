@@ -130,6 +130,28 @@ android {
                 )
             }
         }
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+        }
+        create("benchmarkR8") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            setProguardFiles(listOf(getDefaultProguardFile("proguard-android-optimize.txt"), "perf-r8-rules.pro"))
+        }
+    }
+
+    sourceSets {
+        getByName("benchmarkR8") {
+            manifest.srcFile("src/benchmark/AndroidManifest.xml")
+            java.srcDir("src/benchmark/java")
+        }
     }
 
     packaging {
