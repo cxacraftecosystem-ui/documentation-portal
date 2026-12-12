@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { buildSvg } from "@/components/trace/geometryToSvg";
-import { decodeSteps, traceFrameSteps, traceMmPerPx, traceWasRectified } from "@/components/trace/traceScale";
+import { decodeSteps, traceFrameSteps, traceMmPerPx } from "@/components/trace/traceScale";
 import { NOT_TO_SCALE, exportSizeLabel, scaleFromReference } from "@/lib/photoScale";
 import { forgetPhotoScale, photoScaleFor, photoScaleVersion, rememberPhotoScale, subscribePhotoScales } from "@/lib/photoScaleMemory";
 import { workingScale } from "@/lib/trace/engine/trueScale";
@@ -74,13 +74,11 @@ test.describe("the frame steps from the measured photo to the working pixels", (
   test("the engine's rectification leaves a photo-plane scale meaningless", () => {
     const scale = scaleFromReference(400, 100);
     expect(traceMmPerPx(scale, photo, false, { rectified: true })).toBeNull();
-    expect(traceMmPerPx(scale, photo, false, { appliedParams: { preprocess: { perspectiveCorrect: true } } })).toBeNull();
     expect(traceMmPerPx(null, photo, false, { rectified: false })).toBeNull();
   });
 
-  test("an explicit rectified answer wins over the perspective setting", () => {
-    expect(traceWasRectified({ rectified: false, appliedParams: { preprocess: { perspectiveCorrect: true } } })).toBe(false);
-    expect(traceWasRectified({ appliedParams: { preprocess: { perspectiveCorrect: false } } })).toBe(false);
+  test("no result yet means no working scale", () => {
+    expect(traceMmPerPx(scaleFromReference(400, 100), photo, false, null)).toBeNull();
   });
 });
 

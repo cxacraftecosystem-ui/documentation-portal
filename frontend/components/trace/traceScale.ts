@@ -7,9 +7,8 @@ export interface DecodedSize {
   readonly sourceHeight: number;
 }
 
-export interface RectifiedEvidence {
-  readonly rectified?: unknown;
-  readonly appliedParams?: { readonly preprocess?: { readonly perspectiveCorrect?: unknown } };
+export interface EngineFrame {
+  readonly rectified: boolean;
 }
 
 export function decodeSteps(size: DecodedSize): FrameStep[] {
@@ -25,17 +24,12 @@ export function traceFrameSteps(decoded: DecodedSize, cropped: boolean, rectifie
   return [...decodeSteps(decoded), ...crop, ...engineSteps(rectified)];
 }
 
-export function traceWasRectified(result: RectifiedEvidence): boolean {
-  if (typeof result.rectified === "boolean") return result.rectified;
-  return result.appliedParams?.preprocess?.perspectiveCorrect === true;
-}
-
 export function traceMmPerPx(
   scale: PhotoScale | null,
   decoded: DecodedSize | null,
   cropped: boolean,
-  result: RectifiedEvidence | null
+  result: EngineFrame | null
 ): number | null {
   if (scale === null || decoded === null || result === null) return null;
-  return workingScale(scale, traceFrameSteps(decoded, cropped, traceWasRectified(result)));
+  return workingScale(scale, traceFrameSteps(decoded, cropped, result.rectified));
 }
