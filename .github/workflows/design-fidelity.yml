@@ -133,11 +133,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "27"
           cache: gradle
 
       - name: Make the Gradle wrapper executable
@@ -168,8 +168,8 @@ jobs:
           SHOTS: ${{ github.workspace }}/design-fidelity
           APP_ID: com.fieldrepository.app
         with:
-          api-level: "37.0"
-          target: google_apis
+          api-level: "37.2"
+          target: google_apis_ps16k
           arch: x86_64
           profile: Nexus 6
           emulator-options: >-
@@ -427,11 +427,11 @@ jobs:
       - name: Prepare the sessions the screens open
         run: python scripts/ci/interview_sessions.py "$INTERVIEW_SEED" "$RUNNER_TEMP/interview-sessions.json"
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "27"
           cache: gradle
 
       - name: Build the app against the runner's API, and the device tests
@@ -464,8 +464,8 @@ jobs:
           INTERVIEW_DEVICES: ${{ matrix.device }}
           APP_ID: com.fieldrepository.app
         with:
-          api-level: "37.0"
-          target: google_apis
+          api-level: "37.2"
+          target: google_apis_ps16k
           arch: x86_64
           profile: pixel_7
           cores: 4

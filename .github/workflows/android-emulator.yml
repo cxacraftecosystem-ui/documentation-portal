@@ -6,14 +6,14 @@ on:
       api-level:
         description: "System image API level. API 37's images are named 37.0, 37.1 and 37.2."
         type: string
-        default: "37.0"
+        default: "37.2"
       target:
-        description: "google_apis, or google_apis_ps16k for a device with 16 KB memory pages"
+        description: "google_apis_ps16k, the only x86_64 image for 37.1 and 37.2 (16 KB memory pages), or google_apis for 37.0 and older"
         type: choice
         options:
-          - google_apis
           - google_apis_ps16k
-        default: google_apis
+          - google_apis
+        default: google_apis_ps16k
       unit-tests:
         description: "Only these JVM test classes (space-separated --tests patterns); skips the smoke"
         type: string
@@ -44,7 +44,7 @@ concurrency:
 
 jobs:
   targeted:
-    name: Targeted tests on an API ${{ inputs.api-level || '37.0' }} emulator
+    name: Targeted tests on an API ${{ inputs.api-level || '37.2' }} emulator
     if: ${{ inputs.unit-tests != '' || inputs.device-tests != '' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -55,11 +55,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "27"
           cache: gradle
 
       - name: Make the Gradle wrapper executable
@@ -99,8 +99,8 @@ jobs:
         env:
           DEVICE_TESTS: ${{ inputs.device-tests }}
         with:
-          api-level: ${{ inputs.api-level || '37.0' }}
-          target: ${{ inputs.target || 'google_apis' }}
+          api-level: ${{ inputs.api-level || '37.2' }}
+          target: ${{ inputs.target || 'google_apis_ps16k' }}
           arch: x86_64
           profile: pixel_7
           cores: 4
@@ -127,7 +127,7 @@ jobs:
 
   smoke:
     if: ${{ inputs.unit-tests == '' && inputs.device-tests == '' && inputs.parts != 'stack' && inputs.parts != 'interview' }}
-    name: Debug APK on an API ${{ inputs.api-level || '37.0' }} emulator (${{ inputs.target || 'google_apis' }}, ${{ matrix.part }})
+    name: Debug APK on an API ${{ inputs.api-level || '37.2' }} emulator (${{ inputs.target || 'google_apis_ps16k' }}, ${{ matrix.part }})
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
@@ -142,11 +142,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "27"
           cache: gradle
 
       - name: Make the Gradle wrapper executable
@@ -220,8 +220,8 @@ jobs:
           SMOKE_PROD_APK: ${{ runner.temp }}/app-debug.apk
           SMOKE_LAN_APK: ${{ runner.temp }}/app-debug-lan.apk
         with:
-          api-level: ${{ inputs.api-level || '37.0' }}
-          target: ${{ inputs.target || 'google_apis' }}
+          api-level: ${{ inputs.api-level || '37.2' }}
+          target: ${{ inputs.target || 'google_apis_ps16k' }}
           arch: x86_64
           profile: pixel_7
           cores: 4
@@ -242,8 +242,8 @@ jobs:
         env:
           SMOKE_OUT: ${{ github.workspace }}/android/build/emulator-smoke
         with:
-          api-level: ${{ inputs.api-level || '37.0' }}
-          target: ${{ inputs.target || 'google_apis' }}
+          api-level: ${{ inputs.api-level || '37.2' }}
+          target: ${{ inputs.target || 'google_apis_ps16k' }}
           arch: x86_64
           profile: pixel_7
           cores: 4
@@ -269,7 +269,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-emulator-smoke-${{ inputs.api-level || '37.0' }}-${{ inputs.target || 'google_apis' }}-${{ matrix.part }}
+          name: android-emulator-smoke-${{ inputs.api-level || '37.2' }}-${{ inputs.target || 'google_apis_ps16k' }}-${{ matrix.part }}
           path: android/build/emulator-smoke/
           if-no-files-found: warn
           retention-days: 14
@@ -278,7 +278,7 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-emulator-test-report-${{ inputs.api-level || '37.0' }}-${{ inputs.target || 'google_apis' }}-${{ matrix.part }}
+          name: android-emulator-test-report-${{ inputs.api-level || '37.2' }}-${{ inputs.target || 'google_apis_ps16k' }}-${{ matrix.part }}
           path: |
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/
@@ -373,11 +373,11 @@ jobs:
             fi
           done
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "27"
           cache: gradle
 
       - name: Build the debug APK and the device tests
@@ -407,8 +407,8 @@ jobs:
           STACK_API: "http://10.0.2.2:8000/api/"
           STACK_BASELINE_API: "http://10.0.2.2:8001/api/"
         with:
-          api-level: ${{ inputs.api-level || '37.0' }}
-          target: ${{ inputs.target || 'google_apis' }}
+          api-level: ${{ inputs.api-level || '37.2' }}
+          target: ${{ inputs.target || 'google_apis_ps16k' }}
           arch: x86_64
           profile: pixel_7
           cores: 4
@@ -436,7 +436,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-emulator-stack-${{ inputs.api-level || '37.0' }}-${{ inputs.target || 'google_apis' }}
+          name: android-emulator-stack-${{ inputs.api-level || '37.2' }}-${{ inputs.target || 'google_apis_ps16k' }}
           path: android/build/stack-proof/
           if-no-files-found: warn
           retention-days: 14
@@ -498,11 +498,11 @@ jobs:
       - name: Prepare the sessions the screens open
         run: python scripts/ci/interview_sessions.py "$INTERVIEW_SEED" "$RUNNER_TEMP/interview-sessions.json"
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "27"
           cache: gradle
 
       - name: Build the app against the runner's API, and the device tests
@@ -535,8 +535,8 @@ jobs:
           INTERVIEW_DEVICES: ${{ matrix.device }}
           APP_ID: com.fieldrepository.app
         with:
-          api-level: ${{ inputs.api-level || '37.0' }}
-          target: google_apis
+          api-level: ${{ inputs.api-level || '37.2' }}
+          target: google_apis_ps16k
           arch: x86_64
           profile: pixel_7
           cores: 4
