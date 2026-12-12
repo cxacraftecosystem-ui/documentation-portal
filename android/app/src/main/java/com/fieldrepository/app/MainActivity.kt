@@ -4255,7 +4255,7 @@ private fun WorkshopField(state: WorkshopPickerState, saving: Boolean = false) {
         ) { state.select(it) }
         if (blocked) {
             Text(
-                check?.refusalReason().orEmpty(),
+                check.refusalReason().orEmpty(),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -5667,7 +5667,7 @@ private fun CraftForm(
             }
             runCatching {
                 val craftId = if (isEdit) {
-                    repository.updateCraft(editing!!.id, body, changed).id
+                    repository.updateCraft(editing.id, body, changed).id
                 } else {
                     createOrKeep(repository, context, "craft", offlineFormJson.encodeToString(body), name.trim(),
                         { media.offlineSpecs(name.trim(), "Field media for ${name.trim()}") }) { key -> repository.createCraft(body, key) }.id
@@ -5755,7 +5755,7 @@ private fun CraftForm(
         ) { giStatus = it }
         TextInput("Description", description, minLines = 3, dictate = dictates("description"), rich = true) { description = it }
         if (isEdit) {
-            RecordMediaSection(repository = repository, context = context, linkedType = "craft", recordId = editing!!.id, onError = onError)
+            RecordMediaSection(repository = repository, context = context, linkedType = "craft", recordId = editing.id, onError = onError)
         }
         MediaCaptureSection(repository = repository, media = media, locationHeading = "Craft location", onMessage = onError, onError = onError)
         SaveRefusalNote(refusal)
@@ -5866,7 +5866,7 @@ private fun ArtisanForm(
     var craftStartDateError by remember { mutableStateOf<String?>(null) }
     var aadhaarDuplicate by remember(editing) { mutableStateOf<String?>(null) }
     val keepsStoredAadhaar = isEdit && storedAadhaarMask != null && aadhaar.isBlank()
-    val aadhaarRequired = (!isEdit || !editing?.aadhaarNumber.isNullOrBlank()) && !notSharedHonoured && !keepsStoredAadhaar
+    val aadhaarRequired = (!isEdit || !editing.aadhaarNumber.isNullOrBlank()) && !notSharedHonoured && !keepsStoredAadhaar
     val nameFocus = remember { FocusRequester() }
     val placeFocus = remember { FocusRequester() }
     val craftFocus = remember { FocusRequester() }
@@ -6027,7 +6027,7 @@ private fun ArtisanForm(
             }
             runCatching {
                 val artisanId = if (isEdit) {
-                    repository.updateArtisan(editing!!.id, body, changed).id
+                    repository.updateArtisan(editing.id, body, changed).id
                 } else {
                     createOrKeep(repository, context, "artisan", offlineFormJson.encodeToString(body), name.trim(),
                         { media.offlineSpecs(name.trim(), "Field media for ${name.trim()}") }) { key -> repository.createArtisan(body, key) }.id
@@ -6292,8 +6292,8 @@ private fun ArtisanForm(
                 .fillMaxWidth()
                 .focusRequester(pehchanFocus)
         )
-        if (isEdit) RecordingConsentRow(artisanId = editing!!.id)
-        if (isEdit) SharingConsentRow(artisanId = editing!!.id)
+        if (isEdit) RecordingConsentRow(artisanId = editing.id)
+        if (isEdit) SharingConsentRow(artisanId = editing.id)
         CompletenessAnchor("dos", dosFocus) {
             NumberedListInput(
                 label = "Do's",
@@ -6314,7 +6314,7 @@ private fun ArtisanForm(
         }
         StatusControl(canSetStatus = canSetStatus, value = status) { status = it }
         if (isEdit) {
-            RecordMediaSection(repository = repository, context = context, linkedType = "artisan", recordId = editing!!.id, onError = onError)
+            RecordMediaSection(repository = repository, context = context, linkedType = "artisan", recordId = editing.id, onError = onError)
         }
         CompletenessAnchor("photo") {
             CompletenessAnchor("location") {
@@ -6428,7 +6428,7 @@ private fun WorkshopForm(
             }
             runCatching {
                 val workshopId = if (isEdit) {
-                    repository.updateWorkshop(editing!!.id, body, changed).id
+                    repository.updateWorkshop(editing.id, body, changed).id
                 } else {
                     createOrKeep(repository, context, "workshop", offlineFormJson.encodeToString(body), title.trim(),
                         { media.offlineSpecs(title.trim(), "Field media for ${title.trim()}") }) { key -> repository.createWorkshop(body, key) }.id
@@ -6522,7 +6522,7 @@ private fun WorkshopForm(
             ) { next -> selectedCrafts = next.toSet() }
         }
         if (isEdit) {
-            RecordMediaSection(repository = repository, context = context, linkedType = "workshop", recordId = editing!!.id, onError = onError)
+            RecordMediaSection(repository = repository, context = context, linkedType = "workshop", recordId = editing.id, onError = onError)
         }
         CompletenessAnchor("photo") {
             MediaCaptureSection(repository = repository, media = media, locationHeading = "Workshop location", onMessage = onError, onError = onError)
@@ -6720,7 +6720,7 @@ private fun ProductForm(
             }
             runCatching {
                 val productId = if (isEdit) {
-                    repository.updateProduct(editing!!.id, body, changed).id
+                    repository.updateProduct(editing.id, body, changed).id
                 } else {
                     createOrKeep(repository, context, "product", offlineFormJson.encodeToString(body), productName.trim(),
                         { media.offlineSpecs(productName.trim(), "Field media for ${productName.trim()}") }) { key -> repository.createProduct(body, key) }.id
@@ -6934,7 +6934,7 @@ private fun ProductForm(
         TextInput("Remarks", remarks, minLines = 3, dictate = dictates("remarks"), rich = true) { remarks = it }
         StatusControl(canSetStatus = canSetStatus, value = status) { status = it }
         if (isEdit) {
-            RecordMediaSection(repository = repository, context = context, linkedType = "product", recordId = editing!!.id, onError = onError)
+            RecordMediaSection(repository = repository, context = context, linkedType = "product", recordId = editing.id, onError = onError)
         }
         CompletenessAnchor("photo") {
             MediaCaptureSection(repository = repository, media = media, inheritPlace = picker.options.firstOrNull { it.id == artisanId }.inheritedPlace(isEdit), onMessage = onError, onError = onError)
@@ -7244,7 +7244,7 @@ private fun ToolForm(
                 }.isSuccess
                 if (ok) {
                     if (isEdit) {
-                        carry.remember(sitting.copy(toolId = editing!!.id, toolName = toolkitName.trim()))
+                        carry.remember(sitting.copy(toolId = editing.id, toolName = toolkitName.trim()))
                     } else {
                         carry.prune(CarryNode.TOOL)
                         carry.remember(sitting)
@@ -7257,7 +7257,7 @@ private fun ToolForm(
             }
             runCatching {
                 val toolId = if (isEdit) {
-                    repository.updateTool(editing!!.id, body, changed).id
+                    repository.updateTool(editing.id, body, changed).id
                 } else {
                     createOrKeep(repository, context, "tool", offlineFormJson.encodeToString(body), toolkitName.trim(),
                         { toolOfflineItems() }) { key -> repository.createTool(body, key) }.id
@@ -7510,7 +7510,7 @@ private fun ToolForm(
         StatusControl(canSetStatus = canSetStatus, value = status) { status = it }
         ToolStagesSection(stages = stages, onMessage = onError, onError = onError)
         if (isEdit) {
-            RecordMediaSection(repository = repository, context = context, linkedType = "tool", recordId = editing!!.id, onError = onError)
+            RecordMediaSection(repository = repository, context = context, linkedType = "tool", recordId = editing.id, onError = onError)
         }
         CompletenessAnchor("photo") {
             MediaCaptureSection(repository = repository, media = media, inheritPlace = picker.options.firstOrNull { it.id == artisanIds.firstOrNull() }.inheritedPlace(isEdit), onMessage = onError, onError = onError)
@@ -7870,7 +7870,7 @@ private fun ProcessForm(
                 return@launch
             }
             runCatching {
-                val detail = if (isEdit) repository.updateProcess(editing!!.id, body, changed) else createOrKeep(repository, context, "process", offlineFormJson.encodeToString(body), name.trim(),
+                val detail = if (isEdit) repository.updateProcess(editing.id, body, changed) else createOrKeep(repository, context, "process", offlineFormJson.encodeToString(body), name.trim(),
                     { processOfflineItems() }) { key -> repository.createProcess(body, key) }
                 if (preProcessAvailable) {
                     uploadAttachments(repository, context, preMedia, "process", detail.id, name, "Pre-process media for ${name.trim()}", customSegment = "PRE")
@@ -9310,7 +9310,7 @@ private fun MasterFeedbackCard(repository: FieldRepository, onError: (String) ->
 
                         if (fb.rating != null) {
                             Text("Overall", color = Muted, style = MaterialTheme.typography.bodySmall)
-                            StarRatingDisplay(fb.rating!!)
+                            StarRatingDisplay(fb.rating)
                         }
                         LabeledRatingDisplay("Ease of use", fb.easeOfUse)
                         LabeledRatingDisplay("Reliability", fb.reliability)
@@ -12100,7 +12100,7 @@ private fun QuestionnaireForm(
             .toSet()
         val reveal = sectionsToRevealOnEdit(
             sections = sections,
-            responses = editing?.responses.orEmpty(),
+            responses = editing.responses.orEmpty(),
             sectionsWithSavedMedia = sectionsWithSavedMedia,
             alreadyRevealed = revealedSections
         )
@@ -12187,7 +12187,7 @@ private fun QuestionnaireForm(
         FormCompletenessLine(
             kind = CompletenessKind.INTERVIEW,
             values = mapOf(
-                "interviewDate" to (if (isEdit) editing?.interviewDate else "on-save"),
+                "interviewDate" to (if (isEdit) editing.interviewDate else "on-save"),
                 "place" to place,
                 "language" to language
             ),
@@ -12763,7 +12763,7 @@ private fun QuestionnaireForm(
                     }
                     runCatching {
                         val interviewId = if (isEdit) {
-                            val original = editing!!
+                            val original = editing
                             val originalArtisans = original.artisans.map { it.artisanId }.toSet()
                             repository.updateQuestionnaireInterview(
                                 original.id,

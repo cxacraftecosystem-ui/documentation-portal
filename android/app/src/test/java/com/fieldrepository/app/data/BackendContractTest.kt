@@ -41,8 +41,8 @@ class BackendContractTest {
             .build()
         client.newCall(Request.Builder().url("http://localhost/api/questionnaire/config").build()).execute().close()
         assertEquals("android", seen!!.header("X-App-Platform"))
-        assertEquals("31", seen!!.header("X-App-Version-Code"))
-        assertEquals("0.0.1", seen!!.header("X-App-Version"))
+        assertEquals("31", seen.header("X-App-Version-Code"))
+        assertEquals("0.0.1", seen.header("X-App-Version"))
     }
 
     @Test fun `the banner reads the Android cutoff, now that the name minimum is always null`() {

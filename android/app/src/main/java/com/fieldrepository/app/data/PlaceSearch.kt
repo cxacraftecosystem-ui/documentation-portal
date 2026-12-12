@@ -217,7 +217,7 @@ suspend fun searchPlaces(
                         if (continuation.isActive) continuation.resumeWithException(placeSearchStatusFailure(it.code))
                         return
                     }
-                    val text = runCatching { it.body?.string().orEmpty() }.getOrElse { error ->
+                    val text = runCatching { it.body.string().orEmpty() }.getOrElse { error ->
                         if (continuation.isActive) {
                             continuation.resumeWithException(
                                 PlaceSearchException(null, error.message ?: "The answer stopped part-way through.")

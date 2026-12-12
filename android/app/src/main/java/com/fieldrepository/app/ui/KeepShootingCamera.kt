@@ -71,7 +71,7 @@ fun rememberKeepShootingCamera(
         val uri = pending?.let(Uri::parse)
         pending = null
         val ok = success && uri != null
-        if (ok) shot(uri!!)
+        if (ok) shot(uri)
         when (val step = keepShootingStep(ok, KeepShootingSetting.read(context), taken)) {
             KeepShootingStep.Again -> {
                 taken += 1

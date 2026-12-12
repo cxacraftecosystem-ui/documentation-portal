@@ -1356,7 +1356,7 @@ class FieldRepository(
         val total = ManifestStream.count(response.headers()[ManifestStream.TOTAL_HEADER])
         val truncated = ManifestStream.flag(response.headers()[ManifestStream.TRUNCATED_HEADER])
         try {
-            body!!.byteStream().use { input ->
+            body.byteStream().use { input ->
                 FileOutputStream(spool).use { out -> input.copyTo(out) }
             }
             var unreadable = 0
