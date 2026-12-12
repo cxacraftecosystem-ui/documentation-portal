@@ -1,3 +1,4 @@
+import { decodeAtWorkingSize, isRefused, type WorkingBitmap } from "@/lib/trace/imageDecode";
 import { UNNAMED_SOURCE_STEM } from "./geometryToSvg";
 
 export const DECODE_MAX_EDGE_PX = 4096;
@@ -69,23 +70,16 @@ export async function decodeToPixels(
   }
 
   const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
-  let full: ImageBitmap | null = null;
-  let scaled: ImageBitmap | null = null;
+  let decoded: WorkingBitmap | null = null;
   try {
-    full = await createImageBitmap(file);
-    const sourceWidth = full.width;
-    const sourceHeight = full.height;
-    if (sourceWidth < 1 || sourceHeight < 1) {
-      return { reason: "That file decoded to an empty image. Try another photograph." };
-    }
+    const outcome = await decodeAtWorkingSize(file, maxEdge);
+    if (isRefused(outcome)) return { reason: outcome.reason };
+    decoded = outcome;
+    const working = { width: outcome.width, height: outcome.height };
+    const sourceWidth = outcome.sourceWidth;
+    const sourceHeight = outcome.sourceHeight;
 
-    const working = workingSizeFor(sourceWidth, sourceHeight, maxEdge);
-    scaled =
-      working.width === sourceWidth && working.height === sourceHeight
-        ? null
-        : await createImageBitmap(full, { resizeWidth: working.width, resizeHeight: working.height });
-
-    const data = readPixels(scaled ?? full, working.width, working.height);
+    const data = readPixels(outcome.bitmap, working.width, working.height);
     if (data === null) {
       return {
         reason:
@@ -110,8 +104,7 @@ export async function decodeToPixels(
         "platform supports them; an image in another format can still be attached as it is."
     };
   } finally {
-    full?.close();
-    scaled?.close();
+    decoded?.bitmap.close();
   }
 }
 

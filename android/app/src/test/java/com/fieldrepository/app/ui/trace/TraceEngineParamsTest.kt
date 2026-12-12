@@ -15,7 +15,7 @@ class TraceEngineParamsTest {
 
     @Test
     fun everyLeafButTheOneArrayHasADottedKey() {
-        assertEquals(73, TRACE_LEAF_KEYS.size)
+        assertEquals(76, TRACE_LEAF_KEYS.size)
         assertFalse("auto.handTuned is an array and is deliberately not a leaf key", traceIsLeafKey("auto.handTuned"))
         assertEquals(
             listOf("auto.handTuned"),

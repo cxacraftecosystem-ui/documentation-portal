@@ -86,41 +86,67 @@ fun MediaViewerDialog(
     onSave: (() -> Unit)? = null,
     offlinePreview: Any? = null,
     onDismiss: () -> Unit,
-    expand: AudioExpand? = null
+    expand: AudioExpand? = null,
+    onClean: (() -> Unit)? = null
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xCC000000))
-                .padding(16.dp)
+        MediaViewerContent(
+            uri = uri,
+            mediaType = mediaType,
+            onSave = onSave,
+            offlinePreview = offlinePreview,
+            onDismiss = onDismiss,
+            expand = expand,
+            onClean = onClean
+        )
+    }
+}
+
+@Composable
+fun MediaViewerContent(
+    uri: Uri,
+    mediaType: String,
+    onSave: (() -> Unit)?,
+    offlinePreview: Any?,
+    onDismiss: () -> Unit,
+    expand: AudioExpand?,
+    onClean: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xCC000000))
+            .padding(16.dp)
+    ) {
+        when (mediaType.uppercase()) {
+            "IMAGE" -> AsyncImage(
+                model = uri,
+                contentDescription = "Image preview",
+                error = offlinePreview?.let { rememberAsyncImagePainter(it) },
+                modifier = Modifier.fillMaxSize()
+            )
+            "VIDEO" -> VideoPlayer(uri = uri, modifier = Modifier.align(Alignment.Center).fillMaxWidth())
+            "AUDIO" -> Box(modifier = Modifier.align(Alignment.Center).fillMaxWidth()) { AudioPlayer(uri = uri, expand = expand) }
+            else -> Text(
+                "This file type opens in an external app.",
+                color = Color.White,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+        Row(
+            modifier = Modifier.align(Alignment.TopEnd),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            when (mediaType.uppercase()) {
-                "IMAGE" -> AsyncImage(
-                    model = uri,
-                    contentDescription = "Image preview",
-                    error = offlinePreview?.let { rememberAsyncImagePainter(it) },
-                    modifier = Modifier.fillMaxSize()
-                )
-                "VIDEO" -> VideoPlayer(uri = uri, modifier = Modifier.align(Alignment.Center).fillMaxWidth())
-                "AUDIO" -> Box(modifier = Modifier.align(Alignment.Center).fillMaxWidth()) { AudioPlayer(uri = uri, expand = expand) }
-                else -> Text(
-                    "This file type opens in an external app.",
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.Center)
-                )
+            if (onClean != null && mediaType.equals("IMAGE", ignoreCase = true)) {
+                MediaActionButton(action = MediaAction.CLEAN, onClick = onClean)
             }
-            Row(
-                modifier = Modifier.align(Alignment.TopEnd),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (onSave != null) {
-                    MediaActionButton(action = MediaAction.DOWNLOAD, onClick = onSave)
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
-                }
+            if (onSave != null) {
+                MediaActionButton(action = MediaAction.DOWNLOAD, onClick = onSave)
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
             }
         }
     }

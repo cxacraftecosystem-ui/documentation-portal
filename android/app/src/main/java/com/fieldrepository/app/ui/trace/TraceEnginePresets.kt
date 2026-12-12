@@ -7,15 +7,7 @@ import com.offlinetracer.pipeline.SubjectPreset
 import com.offlinetracer.pipeline.Subjects
 import com.offlinetracer.pipeline.TraceParams
 
-internal const val TRACE_SUBJECT_COMPOUNDS_NOTE: String =
-    "Tapping again builds on the current settings."
-
-internal val TRACE_SUBJECTS_ONLY_ON_THIS_ENGINE: List<String> =
-    listOf("wood-carving", "stone-carving", "metalwork")
-
-internal val TRACE_SUBJECTS_ONLY_ON_THE_PORTAL: List<String> = listOf("carving")
-
-internal val TRACE_SUBJECT_DIVERGENCE_NOTES: Map<String, String> = emptyMap()
+internal val TRACE_RETIRED_SUBJECT_IDS: List<String> = listOf("carving")
 
 internal fun tracePresetTables(): TracePresetTables = TRACE_PRESET_TABLES
 
@@ -34,15 +26,7 @@ private fun traceStyleRow(style: StylePreset): TracePreset = TracePreset(
 private fun traceSubjectRow(subject: SubjectPreset): TracePreset = TracePreset(
     id = subject.id,
     name = subject.name,
-    description = buildString {
-        append(subject.hint)
-        append(' ')
-        append(TRACE_SUBJECT_COMPOUNDS_NOTE)
-        TRACE_SUBJECT_DIVERGENCE_NOTES[subject.id]?.let {
-            append(' ')
-            append(it)
-        }
-    },
+    description = subject.hint,
     group = "",
 )
 
@@ -75,9 +59,8 @@ internal fun traceNoSuchStyleSentence(styleId: String): String =
 
 internal fun traceNoSuchSubjectSentence(subjectId: String): String {
     val bare = "There is no subject called \"${subjectId.trim()}\"."
-    if (subjectId.trim() !in TRACE_SUBJECTS_ONLY_ON_THE_PORTAL) return bare
-    return bare + " On this phone “Wood & stone carving” is two materials, “Wood carving” and " +
-        "“Stone carving”. Choose one of those."
+    if (subjectId.trim() !in TRACE_RETIRED_SUBJECT_IDS) return bare
+    return bare + " Choose “Wood carving” or “Stone carving”."
 }
 
 internal fun traceApplyStyle(base: TraceValues, styleId: String): TraceValues =

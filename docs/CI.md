@@ -201,8 +201,8 @@ Three jobs, deliberately independent, so one red does not hide another's answer:
 | Job (the name branch protection needs) | Where it runs | What it runs |
 |---|---|---|
 | **Backend tests** | `backend/` | Python 3.15.2, the release the EC2 box runs (`backend/tests/test_interpreter_pin.py` holds the two together) → `pip install -r requirements.lock` → `pip install --no-deps -e .` → `pip check` → `python -m prisma generate` → `python -m pytest -rf --durations=15` |
-| **Web typecheck, lint and unit specs** | `frontend/` | Node 26, read from `engines.node` in `frontend/package.json` → npm 12 (*npm 12 and the install-script policy* below) → `npm ci` → `npx tsc --noEmit` (TypeScript 7) → `npx tsc6 --noEmit` (TypeScript 6, what `next build` runs; *The web app's two TypeScripts* below) → `npm run lint` → `npm run test:unit` |
-| **Docs check** | repository root | Node 26 (the same field) → `node docs/tools/check-docs.mjs` |
+| **Web typecheck, lint and unit specs** | `frontend/` | Node 26, read from `engines.node` in `frontend/package.json` → npm 12 (*npm 12 and the install-script policy* below) → `npm ci` → `npx tsc --noEmit` (TypeScript 7) → `npx tsc6 --noEmit` (TypeScript 6, what `next build` runs; *The web app's two TypeScripts* below) → `npm run lint` → the trace engine's manifest and pairing checks (`scripts/tools/trace_engine_manifest.py --check`, `trace_engine_pairing.py`) → `npm run test:unit`, which includes the trace engine's web conformance runner and presets golden |
+| **Docs check** | repository root | Node 26 (the same field) → `node docs/tools/check-docs.mjs` → `scripts/tools/trace_engine_spec.py --check` (the trace engine's generated files are current) |
 
 The other jobs in the same file run beside those three and are just as red when they fail; they are
 not named in `GATING_JOBS`, so a deploy does not wait on them:
@@ -214,9 +214,9 @@ not named in `GATING_JOBS`, so a deploy does not wait on them:
 | **Map coverage view in a browser**, **Questionnaire screens in a browser**, **Transcript viewer in a browser**, **Back to the list in a browser** | Playwright specs for that screen in Chromium |
 | **Web outbox against a real stack** | the web outbox replaying against a real API and database on the runner |
 | **Questionnaire unify backfill** | the questionnaire backfill before and after the U0 migration, then the deferred migrations, on an empty Postgres |
-| **Questionnaire parity (both portals)** | the shared manifests, the schema fragment and `shared/questionnaire-features.json`, checked against a checkout of designer-portal |
+| **Questionnaire parity (both portals)** | the shared manifests, the schema fragment and `shared/questionnaire-features.json`, checked against a checkout of designer-portal, and `shared/trace-engine.sha256` against designer-portal's copy (a warning while that checkout predates it) |
 | **Deploy scripts** | shellcheck, `backend/deploy/test_blue_green.sh` (the release logic against stubs), `scripts/ci/test_backup_freshness.sh` (the backup verdict against fixed clocks), `scripts/ci/test_peer_checkout.sh` (the peer checkout against a local peer that pushes late, moves on or differs) and `scripts/ci/test_await_backend_release.sh` (the Android publish gate against stubbed deploy runs and `/health`) |
-| **Shared-file manifests** | `scripts/sync_data_report.py --check`, the same verdict a local run gives |
+| **Shared-file manifests** | `scripts/sync_data_report.py --check`, `scripts/sync_field_voices.py --check` and `scripts/sync_trace_engine.py --check`, the same verdict a local run gives |
 | **Comment stripper** | `scripts/tools/strip_comments.py`: its self-test, a stripped copy that still parses (Python, TypeScript, shell), then `--check`, which fails when any comment is left in code (0.0.10). Since 0.0.12 a quoted heredoc that feeds a shell, such as `ssh host 'bash -s' <<'REMOTE'` or a `cat <<'REMOTE'` group piped into one, is read as shell code, so its comments are stripped and checked too, while shebangs, `shellcheck` directives, unquoted heredocs and data heredocs stay; `scripts/tools/verify_strip_workflows.py` then runs `bash -n` over every POSIX `run:` script and every such heredoc body, committed and stripped |
 
 Measured on the tree the workflow landed with (2026-09-14, on a laptop — a runner will differ):

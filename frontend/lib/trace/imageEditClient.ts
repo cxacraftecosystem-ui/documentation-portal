@@ -128,7 +128,8 @@ export class ImageEditor {
   private crash(): void {
     this.settleAll(
       new Error(
-        "Ran out of memory. Try a smaller crop."
+        "The photograph could not be processed on this device — it ran out of memory partway " +
+          "through. A smaller crop is the way through; the photograph itself is untouched."
       )
     );
     this.worker?.terminate();

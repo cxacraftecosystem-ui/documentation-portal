@@ -5,3 +5,5 @@
 .env*
 !.env.example
 !.env.local.example
+
+public/ort/

@@ -22,7 +22,7 @@ export interface TraceRuntime {
 
 let runtimePromise: Promise<TraceRuntime> | null = null;
 
-const ENGINE_UNAVAILABLE = "Tracing engine didn’t load. Reload the page.";
+const ENGINE_UNAVAILABLE = "The tracing engine could not be loaded. Check your connection and reload the page.";
 
 export async function loadTraceRuntime(): Promise<TraceRuntime> {
   if (runtimePromise !== null) return await runtimePromise;

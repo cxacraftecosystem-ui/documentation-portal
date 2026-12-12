@@ -9,6 +9,7 @@ from prisma import Json
 from app.core.db import db
 from app.core.user_fields import SECRET_USER_FIELDS
 from app.services import aadhaar_fingerprint
+from app.services.media_derivation import derived_origin
 from app.services.artisan_identity import mask_aadhaar
 from app.services.concurrency import gather_reads
 from app.services.measurement_provenance import MARKER_BODY_KEY, method_stamps
@@ -257,10 +258,16 @@ def media_url_allows(media_urls: set[str] | None, node: Any) -> bool:
         return True
     read = node.get if isinstance(node, dict) else lambda key: getattr(node, key, None)
     uploader = read("uploadedById")
-    if uploader in media_urls:
+    origin = derived_origin(read("derivation"))
+    if uploader in media_urls or (origin is not None and origin in media_urls):
         return True
-    covered = getattr(media_urls, "scoped", {}).get(uploader)
-    return bool(covered) and not media_scope_ids(node).isdisjoint(covered)
+    scoped = getattr(media_urls, "scoped", {})
+    owners = [owner for owner in (uploader, origin) if owner and scoped.get(owner)]
+    return any(not media_scope_ids(node).isdisjoint(scoped[owner]) for owner in owners)
+
+
+async def media_readable(viewer: Any, row: Any) -> bool:
+    return media_url_allows(await media_url_owners(viewer), row)
 
 
 async def granted_scopes(grantee_id: str) -> tuple[set[str], dict[str, frozenset[str]]]:

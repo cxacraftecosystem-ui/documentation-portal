@@ -132,6 +132,15 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            excludes += setOf(
+                "**/armeabi-v7a/libonnxruntime.so",
+                "**/armeabi-v7a/libonnxruntime4j_jni.so",
+            )
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -142,6 +151,15 @@ android {
             it.systemProperty("user.language", "en")
             it.systemProperty("user.country", "US")
         }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(
+            "**/x86_64/libonnxruntime.so",
+            "**/x86_64/libonnxruntime4j_jni.so",
+        )
     }
 }
 
@@ -162,6 +180,7 @@ dependencies {
     implementation(project(":core-vector"))
     implementation(project(":core-pipeline"))
     implementation(project(":core-export"))
+    implementation(project(":core-models"))
 
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core-ktx:1.19.1")
@@ -181,6 +200,8 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-video:3.6.3")
 
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
+    implementation(":onnxruntime-android-reduced-1.32.0@aar")
     implementation("androidx.camera:camera-core:1.6.2")
     implementation("androidx.camera:camera-camera2:1.6.2")
     implementation("androidx.camera:camera-lifecycle:1.6.2")

@@ -1,5 +1,6 @@
 package com.fieldrepository.app.ui.trace
 
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -24,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.Straighten
 import com.fieldrepository.app.ui.FieldCircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,6 +64,9 @@ import androidx.compose.ui.unit.dp
 import com.fieldrepository.app.ui.ActionRow
 import com.fieldrepository.app.ui.Text
 import com.fieldrepository.app.ui.field
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 const val TRACE_CROP_PREVIEW_EDGE_PX: Int = 1024
@@ -100,12 +106,7 @@ internal fun TraceFramePanel(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    if (applied == null) {
-                        "The whole photograph."
-                    } else {
-                        "${applied.rect.width}×${applied.rect.height} of " +
-                            "${applied.frameWidth}×${applied.frameHeight}."
-                    },
+                    traceFrameSummary(applied),
                     color = MaterialTheme.field.muted,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -183,30 +184,135 @@ private fun TraceFrameEditor(
     enabled: Boolean,
     onApply: (TraceFrameChoice?) -> Unit,
 ) {
-    var rect by remember(sourceKey) { mutableStateOf<TraceCropRect?>(null) }
+    var rect by remember(sourceKey) { mutableStateOf(applied?.rect) }
     var clampNote by remember(sourceKey) { mutableStateOf("") }
     var draft by remember(sourceKey) { mutableStateOf<Pair<String, String>?>(null) }
+    var page by remember(sourceKey) { mutableStateOf(applied?.page) }
+    var straightPreview by remember(sourceKey) { mutableStateOf<ImageBitmap?>(null) }
+    var straightening by remember(sourceKey) { mutableStateOf(false) }
+    var pageNote by remember(sourceKey) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
 
-    val (frameWidth, frameHeight) = remember(decoded) {
+    val photoFrame = remember(decoded) {
         traceWorkingSize(decoded.sourceWidth, decoded.sourceHeight)
     }
-    val preview: ImageBitmap = remember(decoded) { decoded.bitmap.asImageBitmap() }
+    val pageFrame = remember(decoded, page) {
+        page?.let { traceStraightFrameSize(it, decoded.sourceWidth, decoded.sourceHeight) }
+    }
+    val (frameWidth, frameHeight) = pageFrame ?: photoFrame
+    val original: ImageBitmap = remember(decoded) { decoded.bitmap.asImageBitmap() }
+    val preview = if (page == null) original else straightPreview
+
+    LaunchedEffect(sourceKey, page) {
+        val wanted = page ?: return@LaunchedEffect
+        if (straightPreview != null) return@LaunchedEffect
+        val restored = withContext(Dispatchers.Default) { traceStraightenBitmap(decoded.bitmap, wanted) }
+        if (restored == null) {
+            page = null
+            rect = null
+            pageNote = TRACE_PAGE_NOT_FOUND
+            onApply(null)
+        } else {
+            straightPreview = restored.asImageBitmap()
+        }
+    }
 
     val box = rect ?: traceWholeFrame(frameWidth, frameHeight)
     fun setBox(next: TraceCropRect) {
         rect = traceClampCrop(next, frameWidth, frameHeight)
     }
 
+    fun choiceFor(next: TraceCropRect): TraceFrameChoice? =
+        if (page == null && traceIsWholeFrame(next, frameWidth, frameHeight)) {
+            null
+        } else {
+            TraceFrameChoice(next, frameWidth, frameHeight, page)
+        }
+
+    fun straighten() {
+        if (straightening) return
+        straightening = true
+        pageNote = ""
+        scope.launch {
+            val found = withContext(Dispatchers.Default) { traceFindAndStraighten(decoded.bitmap) }
+            val size = found?.let { traceStraightFrameSize(it.page, decoded.sourceWidth, decoded.sourceHeight) }
+            straightening = false
+            if (found == null || size == null) {
+                pageNote = TRACE_PAGE_NOT_FOUND
+                return@launch
+            }
+            straightPreview = found.preview.asImageBitmap()
+            page = found.page
+            rect = null
+            draft = null
+            clampNote = ""
+            onApply(TraceFrameChoice(traceWholeFrame(size.first, size.second), size.first, size.second, found.page))
+        }
+    }
+
+    fun unstraighten() {
+        page = null
+        straightPreview = null
+        rect = null
+        draft = null
+        clampNote = ""
+        pageNote = ""
+        onApply(null)
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
 
-        TraceCropOverlay(
-            preview = preview,
-            box = box,
-            frameWidth = frameWidth,
-            frameHeight = frameHeight,
-            enabled = enabled,
-            onBox = { setBox(it) },
-        )
+        if (preview == null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FieldCircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text("Straightening the page…", color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+            }
+        } else {
+            TraceCropOverlay(
+                preview = preview,
+                box = box,
+                frameWidth = frameWidth,
+                frameHeight = frameHeight,
+                enabled = enabled,
+                onBox = { setBox(it) },
+            )
+        }
+
+        ActionRow {
+            if (page == null) {
+                OutlinedButton(
+                    onClick = { straighten() },
+                    enabled = enabled && !straightening,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    if (straightening) {
+                        FieldCircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Filled.Straighten, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (straightening) "Finding the page…" else "Straighten the page",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { unstraighten() },
+                    enabled = enabled,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text("Undo straightening", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+
+        if (pageNote.isNotEmpty()) {
+            TracePanelNote(warning = true, text = pageNote, polite = true)
+        }
 
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -260,22 +366,14 @@ private fun TraceFrameEditor(
         }
 
         Text(
-            "${traceCropReadout(box, frameWidth, frameHeight)} $TRACE_CROP_ENGINE_NOTE",
+            "${tracePageReadout(box, frameWidth, frameHeight, page != null)} $TRACE_CROP_ENGINE_NOTE",
             color = MaterialTheme.field.muted,
             style = MaterialTheme.typography.bodySmall,
         )
 
         ActionRow {
             OutlinedButton(
-                onClick = {
-                    onApply(
-                        if (traceIsWholeFrame(box, frameWidth, frameHeight)) {
-                            null
-                        } else {
-                            TraceFrameChoice(box, frameWidth, frameHeight)
-                        },
-                    )
-                },
+                onClick = { onApply(choiceFor(box)) },
                 enabled = enabled,
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
@@ -283,23 +381,23 @@ private fun TraceFrameEditor(
                 Spacer(Modifier.width(6.dp))
                 Text("Use this frame", style = MaterialTheme.typography.labelMedium)
             }
-            if (applied != null || !traceIsWholeFrame(box, frameWidth, frameHeight)) {
+            val whole = traceWholeFrame(frameWidth, frameHeight)
+            if (applied != choiceFor(whole) || !traceIsWholeFrame(box, frameWidth, frameHeight)) {
                 OutlinedButton(
                     onClick = {
-                        setBox(traceWholeFrame(frameWidth, frameHeight))
+                        setBox(whole)
                         clampNote = ""
-                        onApply(null)
+                        onApply(choiceFor(whole))
                     },
                     enabled = enabled,
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                    Text("Use whole photo", style = MaterialTheme.typography.labelMedium)
+                    Text(if (page == null) "Use whole photo" else "Use whole page", style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
 
-        val onScreen = if (traceIsWholeFrame(box, frameWidth, frameHeight)) null else box
-        if (applied?.rect != onScreen) {
+        if (applied != choiceFor(box)) {
             TracePanelNote(
                 warning = false,
                 text = if (applied == null) {
@@ -498,4 +596,31 @@ private fun TraceCropNumberField(
                 .onFocusChanged { if (!it.isFocused && draft != null) onCommit(draft) },
         )
     }
+}
+
+private class TracePageFound(val page: List<TracePageCorner>, val preview: Bitmap)
+
+private fun traceBitmapArgb(bitmap: Bitmap): IntArray {
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    return pixels
+}
+
+private fun traceStraightenBitmap(bitmap: Bitmap, page: List<TracePageCorner>): Bitmap? = try {
+    traceStraightenArgb(traceBitmapArgb(bitmap), bitmap.width, bitmap.height, page)?.let {
+        Bitmap.createBitmap(it.argb, it.width, it.height, Bitmap.Config.ARGB_8888)
+    }
+} catch (exhausted: OutOfMemoryError) {
+    null
+}
+
+private fun traceFindAndStraighten(bitmap: Bitmap): TracePageFound? = try {
+    val argb = traceBitmapArgb(bitmap)
+    traceGuessPage(argb, bitmap.width, bitmap.height)?.let { page ->
+        traceStraightenArgb(argb, bitmap.width, bitmap.height, page)?.let {
+            TracePageFound(page, Bitmap.createBitmap(it.argb, it.width, it.height, Bitmap.Config.ARGB_8888))
+        }
+    }
+} catch (exhausted: OutOfMemoryError) {
+    null
 }

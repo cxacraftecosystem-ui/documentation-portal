@@ -8045,10 +8045,11 @@ private fun ProcessForm(
             Text("Attach the pre-process media (required).", color = Muted, style = MaterialTheme.typography.bodySmall)
             if (existingPreMedia.isNotEmpty()) {
                 Text("Already attached:", color = Muted, style = MaterialTheme.typography.bodySmall)
-                existingPreMedia.forEach { saved ->
+                com.fieldrepository.app.data.CleanPhotoCopy.besideOriginals(existingPreMedia).forEach { saved ->
                     AndroidSavedMediaPreview(
                         context = context,
                         media = saved,
+                        repository = repository,
                         onDelete = {
                             scope.launch {
                                 runCatching { repository.deleteMedia(saved.id) }
@@ -8091,10 +8092,11 @@ private fun ProcessForm(
                     }
                     if (step.existingMedia.isNotEmpty()) {
                         Text("Already attached:", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        step.existingMedia.forEach { saved ->
+                        com.fieldrepository.app.data.CleanPhotoCopy.besideOriginals(step.existingMedia).forEach { saved ->
                             AndroidSavedMediaPreview(
                                 context = context,
                                 media = saved,
+                                repository = repository,
                                 onDelete = {
                                     scope.launch {
                                         runCatching { repository.deleteMedia(saved.id) }
@@ -8631,7 +8633,7 @@ private fun DetailRow(label: String, value: String?) {
 
 @Composable
 private fun MediaWithTranscript(context: Context, media: MediaFileDto, repository: FieldRepository? = null) {
-    AndroidSavedMediaPreview(context = context, media = media)
+    AndroidSavedMediaPreview(context = context, media = media, repository = repository)
     val uploader = media.uploadedBy?.name
     val uploadedWhen = formatIsoDate(media.createdAt)
     if (uploader != null || uploadedWhen != null) {
@@ -8793,7 +8795,7 @@ private fun ArtisanQuestionnaireData(repository: FieldRepository, artisanId: Str
                 if (meta.isNotBlank()) Text(meta, color = Muted, style = MaterialTheme.typography.bodySmall)
                 interview.notes?.takeIf { it.isNotBlank() }?.let { Text(it, color = Body, style = MaterialTheme.typography.bodySmall) }
                 if (interview.media.isEmpty()) Text("No recordings.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                interview.media.forEach { MediaWithTranscript(context, it, repository) }
+                com.fieldrepository.app.data.CleanPhotoCopy.besideOriginals(interview.media).forEach { MediaWithTranscript(context, it, repository) }
             }
         }
     }
@@ -9018,7 +9020,7 @@ private fun RecordMediaSection(
     when {
         loading -> Text("Loading media…", color = Muted, style = MaterialTheme.typography.bodySmall)
         media.isEmpty() -> Text("No media attached.", color = Muted, style = MaterialTheme.typography.bodySmall)
-        else -> media.forEach { MediaWithTranscript(context, it, repository) }
+        else -> com.fieldrepository.app.data.CleanPhotoCopy.besideOriginals(media).forEach { MediaWithTranscript(context, it, repository) }
     }
 }
 
@@ -10881,14 +10883,14 @@ private fun ViewDataDetail(
                 if (d.media.isNotEmpty()) {
                     HorizontalDivider()
                     Text("Pre-process media", display = true, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                    d.media.forEach { MediaWithTranscript(context, it, repository) }
+                    com.fieldrepository.app.data.CleanPhotoCopy.besideOriginals(d.media).forEach { MediaWithTranscript(context, it, repository) }
                 }
                 d.steps.forEach { step ->
                     HorizontalDivider()
                     Text("Step ${step.sortOrder} · ${if (step.stepType == "SEQUENTIAL") "Sequential" else "Group"} — ${step.name}", color = Body, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                     step.notes?.takeIf { it.isNotBlank() }?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
                     if (step.media.isEmpty()) Text("No media.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    step.media.forEach { MediaWithTranscript(context, it, repository) }
+                    com.fieldrepository.app.data.CleanPhotoCopy.besideOriginals(step.media).forEach { MediaWithTranscript(context, it, repository) }
                 }
             }
         }
@@ -11043,7 +11045,7 @@ private fun ViewDataDetail(
                 HorizontalDivider()
                 Text("Recordings & media", display = true, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                 if (groupMedia.isEmpty()) Text("No media attached.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                else groupMedia.forEach { MediaWithTranscript(context, it, repository) }
+                else com.fieldrepository.app.data.CleanPhotoCopy.besideOriginals(groupMedia).forEach { MediaWithTranscript(context, it, repository) }
             }
         }
         EntryMode.MEDIA -> {
@@ -11586,10 +11588,11 @@ private fun AndroidMediaForm(
         }
         if (savedMedia.isNotEmpty()) {
             Text("Recent saved media", display = true, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-            savedMedia.take(10).forEach { item ->
+            com.fieldrepository.app.data.CleanPhotoCopy.besideOriginals(savedMedia.take(10)).forEach { item ->
                 AndroidSavedMediaPreview(
                     context = context,
                     media = item,
+                    repository = repository,
                     onDelete = {
                         scope.launch {
                             runCatching { repository.deleteMedia(item.id) }
@@ -11722,16 +11725,21 @@ private fun DiscardBadge(contentDescription: String, onClick: () -> Unit, modifi
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun AndroidSavedMediaPreview(
+internal fun AndroidSavedMediaPreview(
     context: Context,
     media: com.fieldrepository.app.data.MediaFileDto,
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    repository: FieldRepository? = null
 ) {
     val onDelete: (() -> Unit)? = onDelete.takeIf { com.fieldrepository.app.ui.LocalMayDelete.current }
     val uri = remember(media.url) { media.url?.let(Uri::parse) }
     var showViewer by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val offlinePreview = com.fieldrepository.app.ui.rememberOfflinePreview(media.id)
+    var cleaning by remember(media.id) { mutableStateOf(false) }
+    var cleanedHere by remember(media.id) { mutableStateOf<List<com.fieldrepository.app.data.MediaFileDto>>(emptyList()) }
+    val cleanLabel = com.fieldrepository.app.data.CleanPhotoCopy.rowLabel(media, savedHere = cleanedHere.isNotEmpty())
+    val notice = com.fieldrepository.app.ui.LocalAppNotice.current
 
     if (uri == null) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -11747,7 +11755,7 @@ private fun AndroidSavedMediaPreview(
             uri = uri,
             mediaType = media.mediaType,
             title = media.originalFilename,
-            subtitle = listOfNotNull(media.mimeType ?: media.mediaType, media.transcriptStatus?.let { "Transcript: $it" }).joinToString(" · "),
+            subtitle = listOfNotNull(cleanLabel, media.mimeType ?: media.mediaType, media.transcriptStatus?.let { "Transcript: $it" }).joinToString(" · "),
             onOpen = {
                 if (media.mediaType in IN_APP_PLAYABLE) showViewer = true else openUri(context, uri, media.mimeType)
             },
@@ -11789,9 +11797,37 @@ private fun AndroidSavedMediaPreview(
                 onSave = { saveMediaToDevice(context, media.url, media.originalFilename, media.mimeType) },
                 offlinePreview = offlinePreview.file,
                 onDismiss = { showViewer = false },
-                expand = com.fieldrepository.app.ui.AudioExpand(media.id, media.originalFilename, sizeBytes = media.byteSize, onSave = { saveMediaToDevice(context, media.url, media.originalFilename, media.mimeType) }).takeIf { media.mediaType.equals("AUDIO", ignoreCase = true) }
+                expand = com.fieldrepository.app.ui.AudioExpand(media.id, media.originalFilename, sizeBytes = media.byteSize, onSave = { saveMediaToDevice(context, media.url, media.originalFilename, media.mimeType) }).takeIf { media.mediaType.equals("AUDIO", ignoreCase = true) },
+                onClean = if (repository != null && com.fieldrepository.app.data.CleanPhotoCopy.mayClean(media)) {
+                    { showViewer = false; cleaning = true }
+                } else {
+                    null
+                }
             )
         }
+        val readableUrl = media.url
+        if (cleaning && repository != null && readableUrl != null) {
+            com.fieldrepository.app.ui.trace.CleanPhotoDialog(
+                original = media,
+                readableUrl = readableUrl,
+                engine = com.fieldrepository.app.data.CleanPhotoEngines.current,
+                repository = repository,
+                onSaved = { copy ->
+                    cleaning = false
+                    cleanedHere = cleanedHere + copy
+                    notice(com.fieldrepository.app.data.CleanPhotoCopy.SAVED)
+                },
+                onQueued = {
+                    cleaning = false
+                    notice(com.fieldrepository.app.data.CleanPhotoCopy.QUEUED)
+                },
+                onDismiss = { cleaning = false }
+            )
+        }
+    }
+
+    cleanedHere.filter { it.id !in media.derivedCopyIds }.forEach { copy ->
+        AndroidSavedMediaPreview(context = context, media = copy, repository = repository)
     }
 
     if (confirmDelete && onDelete != null) {
@@ -12476,7 +12512,7 @@ private fun QuestionnaireForm(
                             if (isEdit && sectionSavedMedia.isNotEmpty()) {
                                 HorizontalDivider()
                                 Text("Saved recordings & media for this section", display = true, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                                sectionSavedMedia.forEach { MediaWithTranscript(context, it, repository) }
+                                com.fieldrepository.app.data.CleanPhotoCopy.besideOriginals(sectionSavedMedia).forEach { MediaWithTranscript(context, it, repository) }
                             }
                         }
                     }
@@ -12505,7 +12541,7 @@ private fun QuestionnaireForm(
             if (otherSavedMedia.isNotEmpty()) {
                 HorizontalDivider()
                 Text("Other saved recordings & media", display = true, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                otherSavedMedia.forEach { MediaWithTranscript(context, it, repository) }
+                com.fieldrepository.app.data.CleanPhotoCopy.besideOriginals(otherSavedMedia).forEach { MediaWithTranscript(context, it, repository) }
             }
         }
         CompletenessAnchor("recording") {

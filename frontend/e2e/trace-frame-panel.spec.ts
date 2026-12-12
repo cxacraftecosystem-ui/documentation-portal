@@ -8,6 +8,7 @@ import * as ts from "typescript";
 const TRACE_DIR = join(__dirname, "..", "components", "trace");
 const NODE_MODULES = join(__dirname, "..", "node_modules");
 const ENGINE_PARAMS = join(__dirname, "..", "lib", "trace", "engine", "params.ts");
+const ENGINE_SPEC = join(__dirname, "..", "lib", "trace", "engine", "spec.generated.ts");
 const UTILS = join(__dirname, "..", "lib", "utils.ts");
 
 const RUNTIME_LOAD_MS = 60;
@@ -100,6 +101,7 @@ window.__define("./traceRuntime", function (module, exports, require) {
       background: null,
       width: width,
       height: height,
+      rectified: false,
       workingWidth: preview ? Math.max(1, Math.round(width / 2)) : width,
       workingHeight: preview ? Math.max(1, Math.round(height / 2)) : height,
       shapeCount: 1,
@@ -310,6 +312,8 @@ async function mount(
 
   await page.addScriptTag({ content: LUCIDE_STUB });
   await page.addScriptTag({ content: DROPDOWN_STUB });
+  await page.addScriptTag({ content: define("./spec.generated", compile(ENGINE_SPEC)) });
+  await page.addScriptTag({ content: define("@/lib/trace/engine/spec.generated", compile(ENGINE_SPEC)) });
   await page.addScriptTag({ content: define("@/lib/trace/engine/params", compile(ENGINE_PARAMS)) });
   await page.addScriptTag({ content: define("@/lib/utils", compile(UTILS)) });
   await page.addScriptTag({ content: RUNTIME_STUB });

@@ -1,32 +1,15 @@
 package com.fieldrepository.app.ui.trace
 
 import androidx.compose.runtime.Immutable
+import com.offlinetracer.pipeline.Spec
+import com.offlinetracer.pipeline.SpecField
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sqrt
 
-const val TRACE_GROUP_SOURCE = "Source"
-
-const val TRACE_GROUP_SHARPEN = "Sharpening"
-
-const val TRACE_GROUP_EDGES = "Edges"
-
-const val TRACE_GROUP_CLEANUP = "Cleanup"
-
-const val TRACE_GROUP_OUTPUT = "Output"
-
-const val TRACE_GROUP_EXPORT = "Export"
-
-val TRACE_GROUPS: List<String> = listOf(
-    TRACE_GROUP_SOURCE,
-    TRACE_GROUP_SHARPEN,
-    TRACE_GROUP_EDGES,
-    TRACE_GROUP_CLEANUP,
-    TRACE_GROUP_OUTPUT,
-    TRACE_GROUP_EXPORT,
-)
+val TRACE_GROUPS: List<String> = Spec.UI_GROUPS
 
 enum class TraceTier {
     PRIMARY,
@@ -43,11 +26,6 @@ enum class TraceScale {
 
     LOG,
 }
-
-const val TRACE_SCALE_RECHECK: String =
-    "grep -o \"minBlobArea = [0-9]*\"   Styles.kt Subjects.kt | sed 's/.*= //' | sort -n | uniq -c\n" +
-        "grep -o \"minPathLength = [0-9.]*\" Styles.kt Subjects.kt | sed 's/.*= //' | sort -n | uniq -c\n" +
-        "grep -o \"xdogPhi = [0-9.]*\"      Styles.kt             | sed 's/.*= //' | sort -n | uniq -c"
 
 @Immutable
 sealed class TraceControl {
@@ -195,328 +173,110 @@ val TRACE_RESOLUTION: List<TraceNumberOption> = listOf(
     ),
 )
 
-val TRACE_SLIDERS: List<TraceSlider> = listOf(
-    TraceSlider(
-        key = "preprocess.denoiseStrength",
-        label = "Noise reduction",
-        hint = "Smoothing before edge detection. Too much erases thin lines.",
-        group = TRACE_GROUP_SOURCE,
-        tier = TraceTier.ADVANCED,
-        min = 0.0,
-        max = 1.0,
-        step = 0.01,
-    ),
-    TraceSlider(
-        key = "preprocess.claheClip",
-        label = "Local contrast",
-        hint = "Higher lifts detail from shadow, but adds grain.",
-        group = TRACE_GROUP_SOURCE,
-        tier = TraceTier.ADVANCED,
-        min = 1.0,
-        max = 8.0,
-        step = 0.1,
-    ),
-    TraceSlider(
-        key = "preprocess.unsharpAmount",
-        label = "Sharpen amount",
-        hint = "Sharpening strength. 0 is off; above 2 lines get halos.",
-        group = TRACE_GROUP_SHARPEN,
-        tier = TraceTier.PRIMARY,
-        min = 0.0,
-        max = 5.0,
-        step = 0.05,
-    ),
-    TraceSlider(
-        key = "preprocess.unsharpSigma",
-        label = "Sharpen radius",
-        hint = "Sharpening radius. Small for hairlines, large for broad edges.",
-        group = TRACE_GROUP_SHARPEN,
-        tier = TraceTier.ADVANCED,
-        min = 0.05,
-        max = 8.0,
-        step = 0.05,
-    ),
-    TraceSlider(
-        key = "edge.sensitivity",
-        label = "Edge sensitivity",
-        hint = "Higher means more ink.",
-        group = TRACE_GROUP_EDGES,
-        tier = TraceTier.PRIMARY,
-        min = 0.0,
-        max = 1.0,
-        step = 0.01,
-    ),
-    TraceSlider(
-        key = "edge.blurSigma",
-        label = "Pre-blur",
-        hint = "Raise to ignore texture, lower to keep hairlines.",
-        group = TRACE_GROUP_EDGES,
-        tier = TraceTier.ADVANCED,
-        min = 0.05,
-        max = 8.0,
-        step = 0.05,
-    ),
-    TraceSlider(
-        key = "edge.flow.sigmaM",
-        label = "Stroke length",
-        hint = "How far Flow follows a stroke.",
-        group = TRACE_GROUP_EDGES,
-        tier = TraceTier.ADVANCED,
-        min = 0.05,
-        max = 12.0,
-        step = 0.05,
-    ),
-    TraceSlider(
-        key = "edge.xdogPhi",
-        label = "Edge hardness",
-        hint = "3 is soft graphite, 300 is a hard woodcut.",
-        group = TRACE_GROUP_EDGES,
-        tier = TraceTier.ADVANCED,
-        min = 0.1,
-        max = 300.0,
-        step = 0.1,
-        scale = TraceScale.LOG,
-    ),
-    TraceSlider(
-        key = "cleanup.minBlobArea",
-        label = "Minimum speck",
-        hint = "Drops specks smaller than this (px).",
-        group = TRACE_GROUP_CLEANUP,
-        tier = TraceTier.PRIMARY,
-        min = 0.0,
-        max = 1000.0,
-        step = 1.0,
-        scale = TraceScale.SQUARE,
-        integral = true,
-        handsetNote = "Raise to drop table texture.",
-    ),
-    TraceSlider(
-        key = "cleanup.closeRadius",
-        label = "Close gaps",
-        hint = "Joins strokes that nearly touch. Too high fuses lines.",
-        group = TRACE_GROUP_CLEANUP,
-        tier = TraceTier.ADVANCED,
-        min = 0.0,
-        max = 8.0,
-        step = 1.0,
-        integral = true,
-    ),
-    TraceSlider(
-        key = "cleanup.maxGap",
-        label = "Bridge reach",
-        hint = "Max gap to bridge between stroke ends.",
-        group = TRACE_GROUP_CLEANUP,
-        tier = TraceTier.ADVANCED,
-        min = 0.0,
-        max = 64.0,
-        step = 1.0,
-        integral = true,
-    ),
-    TraceSlider(
-        key = "cleanup.pruneSpurs",
-        label = "Prune spurs",
-        hint = "Removes short whiskers. 0 keeps all.",
-        group = TRACE_GROUP_CLEANUP,
-        tier = TraceTier.ADVANCED,
-        min = 0.0,
-        max = 32.0,
-        step = 1.0,
-        integral = true,
-    ),
-    TraceSlider(
-        key = "output.simplify",
-        label = "Simplify",
-        hint = "Higher means fewer nodes and straighter lines.",
-        group = TRACE_GROUP_OUTPUT,
-        tier = TraceTier.PRIMARY,
-        min = 0.0,
-        max = 8.0,
-        step = 0.1,
-    ),
-    TraceSlider(
-        key = "output.corner",
-        label = "Keep corners",
-        hint = "Higher keeps more corners.",
-        group = TRACE_GROUP_OUTPUT,
-        tier = TraceTier.ADVANCED,
-        min = 0.0,
-        max = 180.0,
-        step = 1.0,
-    ),
-    TraceSlider(
-        key = "output.smoothIterations",
-        label = "Smoothing passes",
-        hint = "Each pass rounds the lines a little more.",
-        group = TRACE_GROUP_OUTPUT,
-        tier = TraceTier.ADVANCED,
-        min = 0.0,
-        max = 8.0,
-        step = 1.0,
-        integral = true,
-    ),
-    TraceSlider(
-        key = "output.strokeWidth",
-        label = "Stroke width",
-        hint = "Painted width of the exported line, in document units.",
-        group = TRACE_GROUP_OUTPUT,
-        tier = TraceTier.ADVANCED,
-        min = 0.05,
-        max = 8.0,
-        step = 0.05,
-    ),
-    TraceSlider(
-        key = "output.minPathLength",
-        label = "Minimum path",
-        hint = "Paths shorter than this are dropped.",
-        group = TRACE_GROUP_OUTPUT,
-        tier = TraceTier.ADVANCED,
-        min = 0.0,
-        max = 200.0,
-        step = 0.5,
-        scale = TraceScale.SQUARE,
-    ),
+private val TRACE_HANDSET_NOTES: Map<String, String> = mapOf(
+    "cleanup.minBlobArea" to "Raise to drop table texture.",
+    "preprocess.perspectiveCorrect" to "Disables the comparison view. Leave off for square-on photos.",
+    "output.background" to "Affects the file only.",
+    "edge.engine" to "Flow is the default but about six times slower on a phone.",
+    "matte.mode" to "Off by default — a wrong matte can delete artwork.",
 )
 
-val TRACE_TOGGLES: List<TraceToggle> = listOf(
-    TraceToggle(
-        key = "preprocess.invertInput",
-        label = "Source is light-on-dark",
-        hint = "For chalkboards, negatives and white-on-black.",
-        group = TRACE_GROUP_SOURCE,
-        tier = TraceTier.ADVANCED,
-    ),
-    TraceToggle(
-        key = "preprocess.claheEnabled",
-        label = "Equalise local contrast",
-        hint = "Turn off for evenly lit photos.",
-        group = TRACE_GROUP_SOURCE,
-        tier = TraceTier.ADVANCED,
-    ),
-    TraceToggle(
-        key = "preprocess.perspectiveCorrect",
-        label = "Rectify the page",
-        hint = "Flattens paper photographed at an angle.",
-        group = TRACE_GROUP_SOURCE,
-        tier = TraceTier.ADVANCED,
-        handsetNote = "Disables the comparison view. Leave off for square-on photos.",
-    ),
-    TraceToggle(
-        key = "cleanup.skeletonize",
-        label = "Reduce ink to centrelines",
-        hint = "Thins strokes to one pixel. Ignored in outline mode.",
-        group = TRACE_GROUP_CLEANUP,
-        tier = TraceTier.ADVANCED,
-    ),
-    TraceToggle(
-        key = "cleanup.bridgeGaps",
-        label = "Bridge stroke ends",
-        hint = "Joins nearby stroke ends.",
-        group = TRACE_GROUP_CLEANUP,
-        tier = TraceTier.ADVANCED,
-    ),
-    TraceToggle(
-        key = "cleanup.removeBorderTouching",
-        label = "Drop shapes touching the frame",
-        hint = "Removes board, lid and table edges.",
-        group = TRACE_GROUP_CLEANUP,
-        tier = TraceTier.ADVANCED,
-    ),
-    TraceToggle(
-        key = "output.modulateWidth",
-        label = "Vary width with the stroke",
-        hint = "Keeps thick-and-thin brushwork.",
-        group = TRACE_GROUP_OUTPUT,
-        tier = TraceTier.ADVANCED,
-    ),
-    TraceToggle(
-        key = "output.fillClosed",
-        label = "Fill closed shapes",
-        hint = "Fills closed regions solid.",
-        group = TRACE_GROUP_OUTPUT,
-        tier = TraceTier.ADVANCED,
-    ),
-    TraceToggle(
-        key = "output.background",
-        label = "White background",
-        hint = "Off exports a transparent background.",
-        group = TRACE_GROUP_EXPORT,
-        tier = TraceTier.EXPORT,
-        handsetNote = "Affects the file only.",
-        read = { it.present("output.background") },
-        patch = { white ->
-            mapOf(
-                "output.background" to
-                    if (white) TraceValue.Num(TRACE_OPAQUE_WHITE) else TraceValue.Absent,
+private const val TRACE_RESOLUTION_KEY = "preprocess.workingLongEdge"
+
+private val TRACE_SURFACED: List<SpecField> = Spec.FIELDS.filter { it.control != "none" }
+
+private fun traceTierOf(field: SpecField): TraceTier = when (field.tier) {
+    "primary" -> TraceTier.PRIMARY
+    "export" -> TraceTier.EXPORT
+    else -> TraceTier.ADVANCED
+}
+
+private fun traceScaleOf(field: SpecField): TraceScale = when (field.scale) {
+    "SQUARE" -> TraceScale.SQUARE
+    "LOG" -> TraceScale.LOG
+    else -> TraceScale.LINEAR
+}
+
+val TRACE_SLIDERS: List<TraceSlider> = TRACE_SURFACED
+    .filter { it.control == "slider" && it.key != TRACE_RESOLUTION_KEY }
+    .map { field ->
+        TraceSlider(
+            key = field.key,
+            label = field.label.orEmpty(),
+            hint = field.help.orEmpty(),
+            group = field.uiGroup.orEmpty(),
+            tier = traceTierOf(field),
+            min = field.uiMin ?: 0.0,
+            max = field.uiMax ?: 0.0,
+            step = field.step ?: 1.0,
+            scale = traceScaleOf(field),
+            integral = field.type == "int",
+            handsetNote = TRACE_HANDSET_NOTES[field.key],
+        )
+    }
+
+val TRACE_TOGGLES: List<TraceToggle> = TRACE_SURFACED
+    .filter { it.control == "toggle" }
+    .map { field ->
+        if (field.type != "argbOrNull") {
+            TraceToggle(
+                key = field.key,
+                label = field.label.orEmpty(),
+                hint = field.help.orEmpty(),
+                group = field.uiGroup.orEmpty(),
+                tier = traceTierOf(field),
+                handsetNote = TRACE_HANDSET_NOTES[field.key],
             )
-        },
-    ),
-)
+        } else {
+            TraceToggle(
+                key = field.key,
+                label = field.label.orEmpty(),
+                hint = field.help.orEmpty(),
+                group = field.uiGroup.orEmpty(),
+                tier = traceTierOf(field),
+                handsetNote = TRACE_HANDSET_NOTES[field.key],
+                read = { it.present(field.key) },
+                patch = { on ->
+                    mapOf(
+                        field.key to
+                            if (on) TraceValue.Num(field.whenOn ?: TRACE_OPAQUE_WHITE) else TraceValue.Absent,
+                    )
+                },
+            )
+        }
+    }
 
-val TRACE_CHOICES: List<TraceChoice> = listOf(
-    TraceChoice(
-        key = "edge.engine",
-        label = "Edge engine",
-        hint = "Which edge detector to use.",
-        group = TRACE_GROUP_EDGES,
-        tier = TraceTier.ADVANCED,
-        options = listOf(
-            TraceChoiceOption("FDOG", "Flow (long coherent strokes)"),
-            TraceChoiceOption("XDOG", "XDoG (drawn look, tunable hardness)"),
-            TraceChoiceOption("CANNY", "Canny (straight geometric edges)"),
-            TraceChoiceOption("ADAPTIVE", "Adaptive threshold (already line art)"),
-            TraceChoiceOption("LOG", "Laplacian (thinnest, most delicate)"),
-        ),
-        handsetNote = "Flow is the default but about six times slower on a phone.",
-    ),
-    TraceChoice(
-        key = "preprocess.denoise",
-        label = "Noise filter",
-        hint = "Bilateral keeps edges, median removes speckle, anisotropic flattens weave.",
-        group = TRACE_GROUP_SOURCE,
-        tier = TraceTier.ADVANCED,
-        options = listOf(
-            TraceChoiceOption("NONE", "None"),
-            TraceChoiceOption("BILATERAL", "Bilateral"),
-            TraceChoiceOption("MEDIAN", "Median"),
-            TraceChoiceOption("ANISOTROPIC", "Anisotropic"),
-        ),
-    ),
-    TraceChoice(
-        key = "matte.mode",
-        label = "Background matte",
-        hint = "Separates the subject from its background.",
-        group = TRACE_GROUP_SOURCE,
-        tier = TraceTier.ADVANCED,
-        options = listOf(
-            TraceChoiceOption("NONE", "None"),
-            TraceChoiceOption("BORDER_FLOOD", "Flood from the border"),
-            TraceChoiceOption("SALIENCY", "Keep the salient subject"),
-        ),
-        handsetNote = "Off by default — a wrong matte can delete artwork.",
-    ),
-    TraceChoice(
-        key = "output.vectorMode",
-        label = "Vector mode",
-        hint = "Centreline: one path per stroke. Outline: one closed path per region.",
-        group = TRACE_GROUP_OUTPUT,
-        tier = TraceTier.PRIMARY,
-        options = listOf(
-            TraceChoiceOption("CENTERLINE", "Centreline (one stroke, one path)"),
-            TraceChoiceOption("OUTLINE", "Outline (one region, one closed path)"),
-        ),
-    ),
-)
+val TRACE_CHOICES: List<TraceChoice> = TRACE_SURFACED
+    .filter { it.control == "choice" }
+    .map { field ->
+        TraceChoice(
+            key = field.key,
+            label = field.label.orEmpty(),
+            hint = field.help.orEmpty(),
+            group = field.uiGroup.orEmpty(),
+            tier = traceTierOf(field),
+            options = Spec.ENUM_OPTIONS[field.enumName].orEmpty()
+                .filter { it.selectable }
+                .map { TraceChoiceOption(it.value, it.label) },
+            handsetNote = TRACE_HANDSET_NOTES[field.key],
+        )
+    }
 
-val TRACE_NUMBER_CHOICES: List<TraceNumberChoice> = listOf(
-    TraceNumberChoice(
-        key = "preprocess.workingLongEdge",
-        label = "Trace resolution",
-        hint = "Higher captures finer detail but takes longer.",
-        group = TRACE_GROUP_SOURCE,
-        tier = TraceTier.PRIMARY,
-        options = TRACE_RESOLUTION,
-    ),
-)
+val TRACE_NUMBER_CHOICES: List<TraceNumberChoice> = TRACE_SURFACED
+    .filter { it.key == TRACE_RESOLUTION_KEY }
+    .map { field ->
+        TraceNumberChoice(
+            key = field.key,
+            label = field.label.orEmpty(),
+            hint = field.help.orEmpty(),
+            group = field.uiGroup.orEmpty(),
+            tier = traceTierOf(field),
+            options = TRACE_RESOLUTION.filter {
+                it.value >= (field.uiMin ?: 0.0) && it.value <= (field.uiMax ?: 0.0)
+            },
+            handsetNote = TRACE_HANDSET_NOTES[field.key],
+        )
+    }
 
 val TRACE_CONTROLS: List<TraceControl> = TRACE_GROUPS.flatMap { group ->
     val inGroup: (TraceControl) -> Boolean = { it.group == group }
@@ -580,28 +340,69 @@ fun traceChangedBehindDisclosure(before: TraceValues, after: TraceValues): List<
         visible = setOf(TraceTier.PRIMARY, TraceTier.EXPORT),
     )
 
-val TRACE_CUT: Map<String, String> = mapOf(
-    "cleanup.thinning" to
-        "The engine's own documentation says Guo–Hall is the better kernel and the engine defaults to " +
-        "Zhang–Suen. The difference cannot be seen at preview size and can be seen in the exported " +
-        "file, and if the two clients defaulted differently one sheet of paper would produce two " +
-        "different drawings. It stays at the engine's default on both.",
+private val TRACE_COLOUR_UNUSED = setOf(
+    "output.strokeWidth",
+    "output.modulateWidth",
+    "output.widthScale",
+    "output.minPathLength",
+    "output.fillClosed",
 )
 
+fun traceColourInactiveReason(key: String, values: TraceValues): String? {
+    val mode = values.choice("output.vectorMode")
+    val colour = mode == "COLOUR_REGIONS"
+    if (key == "output.colourCount") return if (mode == null || colour) null else "Only colour regions use this."
+    if (!colour) return null
+    return if (key.startsWith("edge.") || key.startsWith("cleanup.") || key in TRACE_COLOUR_UNUSED) {
+        "Not used by colour regions."
+    } else {
+        null
+    }
+}
+
 fun traceInactiveReason(control: TraceControl, values: TraceValues): String? {
+    val colourReason = traceColourInactiveReason(control.key, values)
+    if (colourReason != null || control.key == "output.colourCount") return colourReason
     val engine = values.choice("edge.engine")
     val outline = values.choice("output.vectorMode") == "OUTLINE"
     return when (control.key) {
-        "edge.blurSigma" ->
+        "edge.blurSigma", "edge.cannyLow", "edge.cannyHigh" ->
             if (engine != null && engine != "CANNY") "Only the Canny engine reads this." else null
-        "edge.flow.sigmaM" ->
+        "edge.flow.sigmaM", "edge.flow.tensorSigma", "edge.flow.etfIterations", "edge.flow.etfRadius",
+        "edge.flow.sigmaC", "edge.flow.tau", "edge.flow.fdogIterations",
+        ->
             if (engine != null && engine != "FDOG") "Only the Flow engine reads this." else null
-        "edge.xdogPhi" ->
+        "edge.xdogPhi", "edge.xdogEpsilon", "edge.dogSigma", "edge.dogK", "edge.dogTau" ->
             if (engine != null && engine != "XDOG" && engine != "FDOG") {
                 "Only the XDoG and Flow engines read this."
             } else {
                 null
             }
+        "edge.adaptiveRadius", "edge.adaptiveC", "edge.useSauvola" ->
+            if (engine != null && engine != "ADAPTIVE") "Only the Adaptive threshold engine reads this." else null
+        "edge.logSigma", "edge.logSlope" ->
+            if (engine != null && engine != "LOG") "Only the Laplacian engine reads this." else null
+        "preprocess.medianRadius" ->
+            values.choice("preprocess.denoise")
+                ?.takeIf { it != "MEDIAN" }
+                ?.let { "Only the Median noise filter reads this." }
+        "matte.tolerance" ->
+            values.choice("matte.mode")
+                ?.takeIf { it != "BORDER_FLOOD" }
+                ?.let { "Only the border-flood matte reads this." }
+        "matte.threshold" ->
+            values.choice("matte.mode")
+                ?.takeIf { it != "SALIENCY" }
+                ?.let { "Only the salient-subject matte reads this." }
+        "matte.feather" ->
+            if (values.choice("matte.mode") == "NONE") "The background matte is None." else null
+        "output.widthScale" -> when {
+            outline -> "Outline mode traces the edge of a region, so there is no centre line to vary."
+            values.flag("output.modulateWidth") == false -> "“Pen pressure (variable width)” is off."
+            else -> null
+        }
+        "output.modulateWidth" ->
+            if (outline) "Outline mode traces the edge of a region, so there is no centre line to vary." else null
         "cleanup.skeletonize" ->
             if (outline) "Outline mode traces the edge of a region, so nothing is thinned." else null
         "cleanup.pruneSpurs" -> when {
@@ -622,18 +423,11 @@ fun traceInactiveReason(control: TraceControl, values: TraceValues): String? {
             values.number("preprocess.unsharpAmount")
                 ?.takeIf { it <= 0.0 }
                 ?.let { "“Sharpen amount” is 0." }
-        "preprocess.denoiseStrength" -> when (values.choice("preprocess.denoise")) {
-            "NONE" -> "The noise filter is set to None."
-            "MEDIAN" ->
-                "The median filter uses a fixed radius instead."
-            else -> null
-        }
+        "preprocess.denoiseStrength" ->
+            if (values.choice("preprocess.denoise") == "NONE") "Noise removal is set to None." else null
         else -> null
     }
 }
-
-fun traceMissingKeys(values: TraceValues): List<String> =
-    TRACE_CONTROLS.map { it.key }.filter { it !in values.keys }
 
 private fun TraceControl.compareValue(values: TraceValues): Any? = when (this) {
     is TraceSlider -> read(values)

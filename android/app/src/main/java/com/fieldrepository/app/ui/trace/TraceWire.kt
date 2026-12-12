@@ -76,8 +76,16 @@ class TraceGeometry(
     val closed: ByteArray,
     val styleTable: List<TraceStyle>,
     val styleIndex: IntArray,
+    val runStart: IntArray? = null,
 ) {
     val shapeCount: Int get() = closed.size
+
+    fun runEnd(shape: Int): Int {
+        val runs = runStart ?: return shape + 1
+        var end = shape + 1
+        while (end < shapeCount && end < runs.size && runs[end] == shape) end++
+        return end
+    }
 
     fun isClosed(shape: Int): Boolean = closed[shape].toInt() != 0
 
@@ -137,6 +145,7 @@ class TraceDecoded(
     val appliedParams: TraceValues,
     val autoSubjectId: String,
     val suggestedStyleId: String,
+    val rectified: Boolean = false,
 )
 
 fun traceArgbRowToRgba(pixels: IntArray, width: Int, out: ByteArray, rowStart: Int) {

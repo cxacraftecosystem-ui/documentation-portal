@@ -46,6 +46,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.fieldrepository.app.data.PhotoScaleMemory
+import com.fieldrepository.app.ui.TraceScaleReference
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -63,6 +65,8 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.fieldrepository.app.ui.LocalAppPreferences
 import com.fieldrepository.app.ui.ActionRow
 import com.fieldrepository.app.ui.Text
+import com.fieldrepository.app.data.LearnedStep
+import com.offlinetracer.imaging.LearnedSpec
 import com.fieldrepository.app.ui.field
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -261,6 +265,8 @@ private fun TracePanelOpen(
     val exporter = rememberTraceExporter()
     val availability = runtime.availability
     val sourceName = remember(photograph) { traceDisplayName(context, photograph) }
+    val photoKey = photograph.toString()
+    var measuringScale by remember(photograph) { mutableStateOf(false) }
 
     var presets by remember { mutableStateOf<TracePresetTables?>(null) }
     var params by remember { mutableStateOf<TraceValues?>(null) }
@@ -642,14 +648,6 @@ private fun TracePanelOpen(
         failure?.let { TracePanelNote(warning = true, text = it, polite = true) }
         notice?.let { TracePanelNote(warning = false, text = it, polite = true) }
 
-        val missing = remember(current) { traceMissingKeys(current) }
-        if (missing.isNotEmpty()) {
-            TracePanelNote(
-                warning = true,
-                text = "${missing.size} of ${TRACE_PARAM_COUNT} settings aren't available on this phone.",
-            )
-        }
-
         TraceStylePicker(
             styles = tables.styles,
             selectedId = styleId,
@@ -705,6 +703,8 @@ private fun TracePanelOpen(
             baseline?.let { traceChangedBehindDisclosure(it, current) }.orEmpty()
         }
 
+        val learnedEdges = rememberLearnedEdges(onReady = { patch(learnedEdgePatch()) })
+
         TRACE_CONTROLS.filter { it.tier == TraceTier.PRIMARY }.forEach { control ->
             TraceControlRow(
                 control = control,
@@ -713,12 +713,14 @@ private fun TracePanelOpen(
                 changed = control.label in changedFromPreset,
                 enabled = enabled && running == null,
                 onPatch = { patch(it) },
+                learnedEdges = learnedEdges,
             )
         }
 
         TraceAdvancedSection(
             values = current,
             availability = availability,
+            learnedEdges = learnedEdges,
             open = advancedOpen,
             changedFromPreset = changedFromPreset,
             hiddenChanged = hiddenChanged,
@@ -808,7 +810,21 @@ private fun TracePanelOpen(
                     patch(control.patch(white))
                 },
                 onNeedFullResolution = { startRun(TraceRunKind.ATTACH, 0L) },
+                mmPerPx = traceMmPerPx(PhotoScaleMemory.scaleFor(photoKey), traced.scaleFrame, traced.rectified),
+                scaleSet = PhotoScaleMemory.scaleFor(photoKey) != null,
+                onSetScale = { measuringScale = !measuringScale },
             )
+            if (measuringScale) {
+                TraceScaleReference(
+                    photo = photograph,
+                    enabled = enabled,
+                    onScale = { scale ->
+                        PhotoScaleMemory.keep(photoKey, scale)
+                        measuringScale = false
+                    },
+                    onClose = { measuringScale = false },
+                )
+            }
         }
 
         tracePanelReplaceWarning(currentFileName)?.let {
@@ -930,6 +946,7 @@ private fun TraceStatsRow(result: TraceResult) {
 private fun TraceAdvancedSection(
     values: TraceValues,
     availability: TraceAvailability,
+    learnedEdges: TraceLearned?,
     open: Boolean,
     changedFromPreset: Set<String>,
     hiddenChanged: List<String>,
@@ -957,15 +974,7 @@ private fun TraceAdvancedSection(
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (revealed == 0) {
-            TracePanelLabel("The other settings")
-            Text(
-                "No other settings are available on this phone.",
-                color = MaterialTheme.field.muted,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            return@Column
-        }
+        if (revealed == 0) return@Column
 
         Row(
             modifier = Modifier
@@ -1022,6 +1031,7 @@ private fun TraceAdvancedSection(
                     changed = control.label in changedFromPreset,
                     enabled = rowsEnabled,
                     onPatch = onPatch,
+                    learnedEdges = learnedEdges,
                 )
             }
         }
@@ -1036,6 +1046,7 @@ private fun TraceControlRow(
     changed: Boolean,
     enabled: Boolean,
     onPatch: (Map<String, TraceValue>) -> Unit,
+    learnedEdges: TraceLearned? = null,
 ) {
     val inactive = traceInactiveReason(control, values)
     when (control) {
@@ -1051,7 +1062,15 @@ private fun TraceControlRow(
 
         is TraceChoice -> {
             val selected = control.read(values) ?: return
-            TraceChoiceRow(control, selected, changed, enabled, inactive, onPatch)
+            TraceChoiceRow(
+                control = control,
+                selected = selected,
+                changed = changed,
+                enabled = enabled,
+                inactive = inactive,
+                onPatch = onPatch,
+                learned = learnedEdges?.takeIf { control.key == TRACE_EDGE_ENGINE_KEY },
+            )
         }
 
         is TraceNumberChoice -> {
@@ -1113,13 +1132,14 @@ private fun TraceToggleRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TraceChoiceRow(
+internal fun TraceChoiceRow(
     control: TraceChoice,
     selected: String,
     changed: Boolean,
     enabled: Boolean,
     inactive: String?,
     onPatch: (Map<String, TraceValue>) -> Unit,
+    learned: TraceLearned? = null,
 ) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         TraceRowHeading(control.label, null, changed)
@@ -1134,6 +1154,18 @@ private fun TraceChoiceRow(
                     enabled = enabled,
                 ) { onPatch(control.patch(option.value)) }
             }
+            learned?.let {
+                TracePanelChip(
+                    label = learnedEdgeChipLabel(it),
+                    selected = it.step == LearnedStep.READY && selected == LearnedSpec.EDGE_OPTION,
+                    enabled = enabled && it.step != LearnedStep.DOWNLOADING,
+                    onClick = it.onTap,
+                )
+            }
+        }
+        learned?.let {
+            if (it.step == LearnedStep.DOWNLOADING) LearnedDownloadProgress(it.received, it.bytes)
+            if (it.step == LearnedStep.DOWNLOAD && it.failed) LearnedRetryLine()
         }
         TraceRowTail(control, inactive)
     }

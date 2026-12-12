@@ -140,9 +140,10 @@ export function exportSvgFile(
   input: SvgInput,
   sourceName: string,
   provenanceNote?: string,
-  naming: ExportNaming = {}
+  naming: ExportNaming = {},
+  mmPerPx: number | null = null
 ): ExportOutcome {
-  const result: SvgResult = buildSvg(input, { provenanceNote });
+  const result: SvgResult = buildSvg(input, { provenanceNote, mmPerPx });
   const name = derivedFileName(sourceName, "svg", naming.suffix ?? ATTACH_SUFFIX);
   return {
     file: new File([result.svg], name, { type: "image/svg+xml" }),
@@ -158,7 +159,8 @@ export async function exportVectorFile(
   input: SvgInput,
   sourceName: string,
   provenanceNote?: string,
-  naming: ExportNaming = {}
+  naming: ExportNaming = {},
+  mmPerPx: number | null = null
 ): Promise<ExportResult> {
   const entry = EXPORT_FORMATS.find((candidate) => candidate.id === format);
   if (entry === undefined) return { reason: `${String(format)} is not a format this panel can write.` };
@@ -170,13 +172,13 @@ export async function exportVectorFile(
     let bytes: Uint8Array;
     if (format === "pdf") {
       const { writePdf } = await import("@/lib/trace/engine/pdfWriter");
-      bytes = writePdf(built.document, { includeMetadata: true, title: provenanceNote });
+      bytes = writePdf(built.document, { includeMetadata: true, title: provenanceNote, mmPerPx });
     } else if (format === "eps") {
       const { writeEps } = await import("@/lib/trace/engine/epsWriter");
-      bytes = writeEps(built.document, { includeMetadata: true, title: provenanceNote });
+      bytes = writeEps(built.document, { includeMetadata: true, title: provenanceNote, mmPerPx });
     } else {
       const { writeDxf } = await import("@/lib/trace/engine/dxfWriter");
-      bytes = writeDxf(built.document);
+      bytes = writeDxf(built.document, undefined, mmPerPx);
     }
 
     const name = derivedFileName(sourceName, entry.extension, naming.suffix ?? ATTACH_SUFFIX);

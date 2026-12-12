@@ -10,6 +10,7 @@ data class TraceFrameChoice(
     val rect: TraceCropRect,
     val frameWidth: Int,
     val frameHeight: Int,
+    val page: List<TracePageCorner>? = null,
 )
 
 const val TRACE_CROP_MIN_EDGE_PX: Int = 16

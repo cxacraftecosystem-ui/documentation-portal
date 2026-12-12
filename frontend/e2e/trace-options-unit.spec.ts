@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect, test } from "@playwright/test";
 
 import {
@@ -31,6 +34,7 @@ import {
   type GeometryStyle
 } from "@/components/trace/geometryToSvg";
 import { defaultTraceParams, sanitizeTraceParams, withOverrides } from "@/lib/trace/engine/params";
+import { SPEC_FIELDS, SPEC_UI_GROUPS } from "@/lib/trace/engine/spec.generated";
 import type { TraceParams } from "@/lib/trace/traceClient";
 
 const defaults = defaultTraceParams();
@@ -42,6 +46,18 @@ function choose(base: TraceParams, key: string, value: string): TraceParams {
 }
 
 test.describe("the table is the one register of how many controls there are", () => {
+  test("every setting the spec surfaces has a row, in the spec's own groups and order", () => {
+    const surfaced = SPEC_FIELDS.filter((field) => field.control !== "none").map((field) => field.key);
+    const rows = [...SLIDERS, ...TOGGLES, ...CHOICES].map((spec) => spec.key);
+    expect([...rows].sort()).toEqual([...surfaced].sort());
+    expect(PARAM_COUNT).toBe(surfaced.length);
+    expect(PARAM_GROUPS).toEqual(SPEC_UI_GROUPS);
+    for (const spec of SLIDERS) {
+      expect(spec.min, `${spec.key} has no lower bound`).toBeLessThan(spec.max);
+      expect(spec.step, `${spec.key} has no step`).toBeGreaterThan(0);
+    }
+  });
+
   test("PARAM_COUNT is the three arrays added up, and nothing else", () => {
     expect(PARAM_COUNT).toBe(SLIDERS.length + TOGGLES.length + CHOICES.length);
     expect(SLIDERS.length + TOGGLES.length + CHOICES.length).toBeGreaterThanOrEqual(30);
@@ -212,15 +228,18 @@ test.describe("the numeric readout", () => {
 });
 
 test.describe("inactiveReason, whose every arm was read off engine/pipeline.ts", () => {
-  test("THE TRAP: the median filter never reads Noise reduction, and says so", () => {
+  test("noise strength scales every filter except None", () => {
     const median = choose(defaults, "preprocess.denoise", "MEDIAN");
-    expect(inactiveReason("preprocess.denoiseStrength", median)).toContain("fixed radius");
+    expect(inactiveReason("preprocess.denoiseStrength", median)).toBeNull();
+    expect(inactiveReason("preprocess.denoiseStrength", choose(defaults, "preprocess.denoise", "AUTO"))).toBeNull();
+    expect(inactiveReason("preprocess.medianRadius", median)).toBeNull();
+    expect(inactiveReason("preprocess.medianRadius", defaults)).toContain("Median");
 
     const bilateral = choose(defaults, "preprocess.denoise", "BILATERAL");
     expect(inactiveReason("preprocess.denoiseStrength", bilateral)).toBeNull();
 
     const none = choose(defaults, "preprocess.denoise", "NONE");
-    expect(inactiveReason("preprocess.denoiseStrength", none)).toContain("None");
+    expect(inactiveReason("preprocess.denoiseStrength", none)).toBe("Noise removal is set to None.");
   });
 
   test("the edge settings answer to the engine that is actually selected", () => {
@@ -235,6 +254,43 @@ test.describe("inactiveReason, whose every arm was read off engine/pipeline.ts",
     expect(inactiveReason("edge.blurSigma", fdog)).toContain("Canny");
   });
 
+  test("every engine-only row answers to its own engine, and every matte row to its own mode", () => {
+    const keys = new Set([...SLIDERS, ...TOGGLES, ...CHOICES].map((spec) => spec.key));
+    const byEngine: Record<string, readonly string[]> = {
+      CANNY: ["edge.blurSigma", "edge.cannyLow", "edge.cannyHigh"],
+      ADAPTIVE: ["edge.adaptiveRadius", "edge.adaptiveC", "edge.useSauvola"],
+      LOG: ["edge.logSigma", "edge.logSlope"]
+    };
+    for (const [engine, rows] of Object.entries(byEngine)) {
+      const chosen = choose(defaults, "edge.engine", engine);
+      const other = choose(defaults, "edge.engine", engine === "CANNY" ? "XDOG" : "CANNY");
+      for (const key of rows) {
+        expect(keys.has(key), `${key} is not in the table`).toBe(true);
+        expect(inactiveReason(key, chosen), `${key} under ${engine}`).toBeNull();
+        expect(inactiveReason(key, other), `${key} away from ${engine}`).toContain("engine reads this");
+      }
+    }
+
+    const none = choose(defaults, "matte.mode", "NONE");
+    const flood = choose(defaults, "matte.mode", "BORDER_FLOOD");
+    const salient = choose(defaults, "matte.mode", "SALIENCY");
+    expect(inactiveReason("matte.feather", none)).toBe("The background matte is None.");
+    expect(inactiveReason("matte.feather", flood)).toBeNull();
+    expect(inactiveReason("matte.tolerance", flood)).toBeNull();
+    expect(inactiveReason("matte.tolerance", salient)).toContain("border-flood");
+    expect(inactiveReason("matte.threshold", salient)).toBeNull();
+    expect(inactiveReason("matte.threshold", flood)).toContain("salient-subject");
+
+    const steady = applyParamPatch(defaults, { output: { modulateWidth: false } }, sanitizeTraceParams);
+    const varying = applyParamPatch(defaults, { output: { modulateWidth: true } }, sanitizeTraceParams);
+    expect(inactiveReason("output.widthScale", steady)).toContain("Pen pressure");
+    expect(inactiveReason("output.widthScale", varying)).toBeNull();
+    expect(inactiveReason("output.modulateWidth", varying)).toBeNull();
+    const outlined = choose(varying, "output.vectorMode", "OUTLINE");
+    expect(inactiveReason("output.modulateWidth", outlined)).toContain("Outline mode");
+    expect(inactiveReason("output.widthScale", outlined)).toContain("Outline mode");
+  });
+
   test("pruning reports BOTH conditions that can make it inert", () => {
     const noSkeleton = applyParamPatch(defaults, { cleanup: { skeletonize: false } }, sanitizeTraceParams);
     expect(inactiveReason("cleanup.pruneSpurs", noSkeleton)).toContain("centrelines");
@@ -246,6 +302,17 @@ test.describe("inactiveReason, whose every arm was read off engine/pipeline.ts",
     );
     expect(inactiveReason("cleanup.pruneSpurs", outline)).toContain("Outline mode");
     expect(inactiveReason("cleanup.skeletonize", outline)).toContain("Outline mode");
+  });
+
+  test("colour regions bar the line settings, and only colour regions read the colour count", () => {
+    const colour = choose(defaults, "output.vectorMode", "COLOUR_REGIONS");
+    expect(inactiveReason("output.colourCount", defaults)).toBe("Only colour regions use this.");
+    expect(inactiveReason("output.colourCount", colour)).toBeNull();
+    expect(inactiveReason("edge.sensitivity", colour)).toBe("Not used by colour regions.");
+    expect(inactiveReason("cleanup.minBlobArea", colour)).toBe("Not used by colour regions.");
+    expect(inactiveReason("output.strokeWidth", colour)).toBe("Not used by colour regions.");
+    expect(inactiveReason("output.simplify", colour)).toBeNull();
+    expect(ESSENTIAL_KEYS).toContain("output.colourCount");
   });
 
   test("the two flag-gated sliders answer to their own flags", () => {
@@ -270,6 +337,16 @@ test.describe("inactiveReason, whose every arm was read off engine/pipeline.ts",
     expect(inactiveReason("edge.sensitivity", defaults)).toBeNull();
     expect(inactiveReason("a.key.that.does.not.exist", defaults)).toBeNull();
   });
+});
+
+test("the sentence a failed engine load shows is the one traceClient already owns", () => {
+  const sentence = "The tracing engine could not be loaded. Check your connection and reload the page.";
+  const client = readFileSync(join(__dirname, "..", "lib", "trace", "traceClient.ts"), "utf8");
+  const runtime = readFileSync(join(__dirname, "..", "components", "trace", "traceRuntime.ts"), "utf8");
+  const panel = readFileSync(join(__dirname, "..", "components", "trace", "TracePanel.tsx"), "utf8");
+  expect(client).toContain(sentence);
+  expect(runtime).toContain(sentence);
+  expect(panel).toContain(sentence);
 });
 
 const INK: GeometryStyle = {

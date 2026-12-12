@@ -1,4 +1,5 @@
-import type { TraceParams, TraceParamsInput } from "./engine/params";
+import { sanitizeTraceParams, type TraceParams, type TraceParamsInput } from "./engine/params";
+import { memoryRefusal, predictPeakBytes, webBudgetBytes, workingPixelsFor } from "./engine/resources";
 import type {
   FromWorker,
   SerializedTraceResult,
@@ -35,6 +36,31 @@ export class TraceCancelledError extends Error {
     super(message);
     this.name = "TraceCancelledError";
   }
+}
+
+export class TraceRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TraceRefusedError";
+  }
+}
+
+export function deviceMemoryGiB(): number | undefined {
+  if (typeof navigator === "undefined") return undefined;
+  const value = (navigator as Navigator & { deviceMemory?: unknown }).deviceMemory;
+  return typeof value === "number" ? value : undefined;
+}
+
+export function admissionRefusal(
+  width: number,
+  height: number,
+  params: TraceParams | TraceParamsInput,
+  memoryGiB: number | undefined = deviceMemoryGiB()
+): string | null {
+  const p = sanitizeTraceParams(params as TraceParamsInput);
+  const working = workingPixelsFor(width, height, p.preprocess.workingLongEdge);
+  const need = predictPeakBytes(String(p.edge.engine), width * height, working);
+  return memoryRefusal(need, webBudgetBytes(memoryGiB));
 }
 
 export interface TraceProgress {
@@ -83,6 +109,8 @@ export class Tracer {
 
   async trace(request: TraceRequest): Promise<SerializedTraceResult> {
     if (aborted(request.signal)) throw new TraceCancelledError();
+    const refusal = admissionRefusal(request.image.width, request.image.height, request.params);
+    if (refusal !== null) throw new TraceRefusedError(refusal);
     const worker = await this.ensureWorker();
     if (this.disposed) throw new TraceCancelledError("This tracer has been disposed.");
     if (aborted(request.signal)) throw new TraceCancelledError();
@@ -130,8 +158,7 @@ export class Tracer {
         request.signal?.removeEventListener("abort", onAbort);
         reject(
           new Error(
-            "That image could not be handed to the tracing engine. It may already have been used " +
-              "for a trace — pass a fresh copy of the pixels."
+            "That image couldn't be traced. Choose the photograph again, then try again."
           )
         );
       }
@@ -171,8 +198,8 @@ export class Tracer {
       worker = spawn();
     } catch (err) {
       throw new TraceUnavailableError(
-        "This browser would not start a background worker, and tracing is never run on the page " +
-          "thread. Try a current version of Chrome, Edge, Firefox or Safari.",
+        "This browser can't run the tracing tool. Try a current version of Chrome, Edge, Firefox or " +
+          "Safari.",
         { cause: err }
       );
     }
@@ -189,7 +216,7 @@ export class Tracer {
     });
     onceOnly(worker, "onmessageerror", (event) => {
       console.error("[trace] the worker sent a message this page could not deserialize", event);
-      this.failAll("The tracing engine sent something unreadable.");
+      this.failAll("Something went wrong while tracing. Please try again.");
     });
 
     this.worker = worker;
@@ -209,7 +236,7 @@ export class Tracer {
     }
     this.inFlight.delete(message.requestId);
     if (message.type === "done") entry.resolve(message.result);
-    else entry.reject(new Error(message.message));
+    else if (message.type === "error") entry.reject(new Error(message.message));
   }
 
   private failAll(sentence: string): void {
@@ -237,7 +264,7 @@ async function loadSpawn(): Promise<() => TraceWorkerLike> {
     return (await import("./spawnTraceWorker")).spawnTraceWorker;
   } catch (err) {
     throw new TraceUnavailableError(
-      "Tracing engine didn’t load. Reload the page.",
+      "The tracing engine could not be loaded. Check your connection and reload the page.",
       { cause: err }
     );
   }

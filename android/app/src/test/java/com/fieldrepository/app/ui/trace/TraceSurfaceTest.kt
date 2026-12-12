@@ -4,7 +4,6 @@ import com.offlinetracer.pipeline.Knobs
 import com.offlinetracer.pipeline.Stages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,25 +11,29 @@ import org.junit.Test
 class TraceSurfaceTest {
 
     @Test
-    fun theEnginesStageListIsNotTheWebsTable() {
-        assertEquals(12, TRACE_STAGE_COUNT)
-        assertEquals(Stages.ALL.size, TRACE_ENGINE_STAGES.size)
-        assertNotEquals(
-            "If these ever become equal, traceProgressSentence can stop taking a parameter",
-            TRACE_STAGES.size,
-            TRACE_ENGINE_STAGES.size,
-        )
-        assertEquals(Stages.ALL.map { it.id }, TRACE_ENGINE_STAGES.map { it.id })
+    fun theTwentyThreeStagesAreTheEnginesOwnInTheEnginesOwnOrder() {
+        assertEquals(23, TRACE_STAGE_COUNT)
+        assertEquals(Stages.ALL.map { it.id to it.label }, TRACE_STAGES.map { it.id to it.label })
+        assertEquals("Both tables are the same list now", TRACE_STAGES, TRACE_ENGINE_STAGES)
+        assertEquals(TRACE_STAGES.size, TRACE_STAGES.map { it.id }.toSet().size)
+        TRACE_SLOW_STAGE_IDS.forEach { id ->
+            assertTrue("$id is named as a slow stage but is not a stage", traceStageIndex(id) >= 0)
+        }
     }
 
     @Test
-    fun theSharedStageIdsSitAtDifferentPositions() {
-        val shared = TRACE_STAGES.map { it.id }.intersect(TRACE_ENGINE_STAGES.map { it.id }.toSet())
-        assertTrue("The two tables share nothing at all, which is not what was measured", shared.isNotEmpty())
-        val moved = shared.count { id ->
-            TRACE_STAGES.indexOfFirst { it.id == id } != TRACE_ENGINE_STAGES.indexOfFirst { it.id == id }
-        }
-        assertTrue("No shared id moved, so the wrong-number bug could not happen", moved > 0)
+    fun bothTablesSpeakTheSameNumberForTheSameEvent() {
+        val skeleton = TraceProgress("skeleton", "Finding centrelines", 0.5f)
+        assertEquals("Finding centrelines. Stage 17 of 23.", traceProgressSentence(skeleton))
+        assertEquals(traceProgressSentence(skeleton), traceProgressSentence(skeleton, TRACE_ENGINE_STAGES))
+    }
+
+    @Test
+    fun theUnweightedBarIsTheEnginesOwnStageCount() {
+        val weights = TraceProgressWeights.Unweighted
+        assertEquals(0f, weights.fractionAt("orient", 0.5f), 1e-6f)
+        assertEquals(12f / 23f, weights.fractionAt("edge", 0f), 1e-6f)
+        assertEquals(22f / 23f, weights.fractionAt("assemble", 0f), 1e-6f)
     }
 
     @Test
@@ -54,12 +57,12 @@ class TraceSurfaceTest {
         assertFalse(TraceProgressWeights.Unweighted.measured)
         val weights = TraceProgressWeights.from(
             listOf(
-                TraceStageTiming("prepare", "Preparing", 100L),
+                TraceStageTiming("orient", "Reading orientation", 100L),
                 TraceStageTiming("edge", "Detecting edges", 900L),
             )
         )
         assertTrue(weights.measured)
-        assertEquals(0f, weights.fractionAt("prepare", 0.5f), 1e-6f)
+        assertEquals(0f, weights.fractionAt("orient", 0.5f), 1e-6f)
         assertEquals(0.1f, weights.fractionAt("edge", 0.5f), 1e-6f)
     }
 
@@ -67,13 +70,13 @@ class TraceSurfaceTest {
     fun emptyOrZeroTimingsFallBackRatherThanDividingByZero() {
         assertFalse(TraceProgressWeights.from(emptyList()).measured)
         assertFalse(
-            TraceProgressWeights.from(listOf(TraceStageTiming("prepare", "Preparing", 0L))).measured,
+            TraceProgressWeights.from(listOf(TraceStageTiming("orient", "Reading orientation", 0L))).measured,
         )
     }
 
     @Test
     fun anUnknownIdFallsBackToTheEnginesOwnFraction() {
-        assertEquals(0.42f, TraceProgressWeights.Unweighted.fractionAt("assemble", 0.42f), 1e-6f)
+        assertEquals(0.42f, TraceProgressWeights.Unweighted.fractionAt("something-newer", 0.42f), 1e-6f)
     }
 
     @Test

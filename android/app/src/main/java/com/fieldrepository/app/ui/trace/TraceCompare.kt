@@ -75,6 +75,48 @@ enum class TraceCompareMode {
 
 const val TRACE_COMPARE_START: Float = 0f
 
+@androidx.compose.runtime.Immutable
+data class TraceCompareLabels(
+    val before: String,
+    val after: String,
+    val beforeChip: String,
+    val afterChip: String,
+    val subject: String,
+    val wipeHint: String,
+    val stripDescription: String,
+    val start: Float,
+    val offerDifference: Boolean,
+    val paintedOnWhite: Boolean,
+) {
+    companion object {
+        val TRACE = TraceCompareLabels(
+            before = "Photograph",
+            after = "Traced drawing",
+            beforeChip = "Photograph",
+            afterChip = "Drawing",
+            subject = "The traced drawing laid over the photograph it came from.",
+            wipeHint = "Drag to compare. Hold to see the photo.",
+            stripDescription = "Wipe between the photograph and the traced drawing",
+            start = TRACE_COMPARE_START,
+            offerDifference = true,
+            paintedOnWhite = true,
+        )
+
+        val CLEAN_PHOTO = TraceCompareLabels(
+            before = "Original",
+            after = "Cleaned",
+            beforeChip = "Original",
+            afterChip = "Cleaned",
+            subject = "The cleaned photo over the original.",
+            wipeHint = "Drag to compare. Hold to see the original.",
+            stripDescription = "Wipe between the original and the cleaned photo",
+            start = 0.5f,
+            offerDifference = false,
+            paintedOnWhite = false,
+        )
+    }
+}
+
 private const val TRACE_PEEK_HOLD_MS: Long = 220L
 
 private const val TRACE_MAX_ZOOM: Float = 6f
@@ -93,6 +135,7 @@ fun TraceCompare(
     differenceRefusal: String = "",
     onDifferenceWanted: () -> Unit = {},
     enabled: Boolean = true,
+    labels: TraceCompareLabels = TraceCompareLabels.TRACE,
 ) {
     val widthGap = abs(photograph.width - trace.width)
     val heightGap = abs(photograph.height - trace.height)
@@ -107,7 +150,7 @@ fun TraceCompare(
     val stillness = LocalAppPreferences.current.reducedMotion
 
     var mode by remember { mutableStateOf(TraceCompareMode.WIPE) }
-    var seam by remember { mutableFloatStateOf(TRACE_COMPARE_START) }
+    var seam by remember { mutableFloatStateOf(labels.start) }
     var peeking by remember { mutableStateOf(false) }
 
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -126,7 +169,7 @@ fun TraceCompare(
     )
 
     val percent = (shown * 100f).roundToInt()
-    val speech = "$percent% Photograph, ${100 - percent}% Traced drawing"
+    val speech = "$percent% ${labels.before}, ${100 - percent}% ${labels.after}"
 
     val aspect = if (photograph.height > 0) {
         photograph.width.toFloat() / photograph.height.toFloat()
@@ -141,7 +184,7 @@ fun TraceCompare(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             TracePanelChip(
-                label = "Drawing",
+                label = labels.afterChip,
                 selected = mode == TraceCompareMode.DRAWING,
                 enabled = enabled,
             ) { mode = TraceCompareMode.DRAWING }
@@ -151,17 +194,19 @@ fun TraceCompare(
                 enabled = enabled,
             ) { mode = TraceCompareMode.WIPE }
             TracePanelChip(
-                label = "Photograph",
+                label = labels.beforeChip,
                 selected = mode == TraceCompareMode.PHOTOGRAPH,
                 enabled = enabled,
             ) { mode = TraceCompareMode.PHOTOGRAPH }
-            TracePanelChip(
-                label = TRACE_DIFFERENCE_LABEL,
-                selected = mode == TraceCompareMode.DIFFERENCE,
-                enabled = enabled,
-            ) {
-                mode = TraceCompareMode.DIFFERENCE
-                if (difference == null) onDifferenceWanted()
+            if (labels.offerDifference) {
+                TracePanelChip(
+                    label = TRACE_DIFFERENCE_LABEL,
+                    selected = mode == TraceCompareMode.DIFFERENCE,
+                    enabled = enabled,
+                ) {
+                    mode = TraceCompareMode.DIFFERENCE
+                    if (difference == null) onDifferenceWanted()
+                }
             }
         }
 
@@ -197,7 +242,7 @@ fun TraceCompare(
                     contentDescription = if (mode == TraceCompareMode.DIFFERENCE) {
                         TRACE_DIFFERENCE_DESCRIPTION
                     } else {
-                        "The traced drawing laid over the photograph it came from. $speech."
+                        "${labels.subject} $speech."
                     }
                 },
         ) {
@@ -252,10 +297,10 @@ fun TraceCompare(
                 TraceCompareBadge(TRACE_DIFFERENCE_LABEL, Modifier.align(Alignment.TopStart))
             } else {
                 if (shown > 0.18f) {
-                    TraceCompareBadge("Photograph", Modifier.align(Alignment.TopStart))
+                    TraceCompareBadge(labels.before, Modifier.align(Alignment.TopStart))
                 }
                 if (shown < 0.82f) {
-                    TraceCompareBadge("Traced drawing", Modifier.align(Alignment.TopEnd))
+                    TraceCompareBadge(labels.after, Modifier.align(Alignment.TopEnd))
                 }
             }
             if (zoom > 1.01f) {
@@ -271,10 +316,11 @@ fun TraceCompare(
                 position = shown,
                 enabled = enabled && !peeking,
                 speech = speech,
+                description = labels.stripDescription,
                 onPosition = { seam = it.coerceIn(0f, 1f) },
             )
             Text(
-                "Drag to compare. Hold to see the photo.",
+                labels.wipeHint,
                 color = MaterialTheme.field.muted,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -301,11 +347,17 @@ fun TraceCompare(
             tracedWidth = tracedWidth,
             tracedHeight = tracedHeight,
         )
-        Text(
-            if (reduction.isEmpty()) TRACE_COMPARE_WHITE_NOTE else "$TRACE_COMPARE_WHITE_NOTE $reduction",
-            color = MaterialTheme.field.muted,
-            style = MaterialTheme.typography.bodySmall,
-        )
+        val footnote = listOfNotNull(
+            TRACE_COMPARE_WHITE_NOTE.takeIf { labels.paintedOnWhite },
+            reduction.ifEmpty { null },
+        ).joinToString(" ")
+        if (footnote.isNotEmpty()) {
+            Text(
+                footnote,
+                color = MaterialTheme.field.muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 
@@ -314,6 +366,7 @@ private fun TraceWipeStrip(
     position: Float,
     enabled: Boolean,
     speech: String,
+    description: String,
     onPosition: (Float) -> Unit,
 ) {
     var width by remember { mutableFloatStateOf(0f) }
@@ -340,7 +393,7 @@ private fun TraceWipeStrip(
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(position.coerceIn(0f, 1f), 0f..1f)
                 stateDescription = speech
-                contentDescription = "Wipe between the photograph and the traced drawing"
+                contentDescription = description
             },
         contentAlignment = Alignment.CenterStart,
     ) {

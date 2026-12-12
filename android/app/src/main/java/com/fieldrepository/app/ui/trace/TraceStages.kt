@@ -6,25 +6,36 @@ import androidx.compose.runtime.Immutable
 data class TraceStage(val id: String, val label: String)
 
 val TRACE_STAGES: List<TraceStage> = listOf(
-    TraceStage("prepare", "Preparing image"),
-    TraceStage("matte", "Separating background"),
+    TraceStage("orient", "Reading orientation"),
+    TraceStage("perspective", "Correcting perspective"),
+    TraceStage("downscale", "Scaling to working size"),
+    TraceStage("noise", "Estimating noise"),
+    TraceStage("matte", "Separating the background"),
     TraceStage("crop", "Cropping to the subject"),
-    TraceStage("gray", "Converting to grey"),
-    TraceStage("denoise", "Reducing noise"),
-    TraceStage("contrast", "Enhancing contrast"),
+    TraceStage("chroma", "Removing colour noise"),
+    TraceStage("grayscale", "Converting to greyscale"),
+    TraceStage("deblock", "Softening JPEG blocks"),
+    TraceStage("denoise", "Removing noise"),
+    TraceStage("flatten", "Evening out the lighting"),
+    TraceStage("contrast", "Enhancing local contrast"),
     TraceStage("edge", "Detecting edges"),
-    TraceStage("cleanup", "Cleaning up"),
-    TraceStage("skeleton", "Thinning strokes"),
+    TraceStage("binarise", "Binarising"),
+    TraceStage("morphology", "Cleaning up"),
+    TraceStage("blobs", "Filtering specks"),
+    TraceStage("skeleton", "Finding centrelines"),
+    TraceStage("prune", "Pruning spurs"),
+    TraceStage("bridge", "Bridging gaps"),
     TraceStage("distance", "Measuring stroke width"),
-    TraceStage("vectorize", "Tracing vectors"),
-    TraceStage("document", "Assembling document"),
+    TraceStage("vectorise", "Tracing paths"),
+    TraceStage("style", "Styling strokes"),
+    TraceStage("assemble", "Assembling the document"),
 )
 
 val TRACE_STAGE_COUNT: Int = TRACE_STAGES.size
 
 fun traceStageIndex(stageId: String): Int = TRACE_STAGES.indexOfFirst { it.id == stageId }
 
-val TRACE_SLOW_STAGE_IDS: List<String> = listOf("edge", "vectorize")
+val TRACE_SLOW_STAGE_IDS: List<String> = listOf("edge", "vectorise")
 
 @Immutable
 class TraceProgressWeights private constructor(
