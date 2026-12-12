@@ -295,8 +295,9 @@ internal fun RecordDictationButton(
             enabled = enabled,
             onClick = {
                 when (state) {
-                    RecordDictationState.LISTENING, RecordDictationState.WORKING ->
+                    RecordDictationState.LISTENING, RecordDictationState.WORKING -> {
                         val _ = runCatching { recognizer?.stopListening() }
+                    }
                     RecordDictationState.IDLE -> {
                         if (hasPermission(context, Manifest.permission.RECORD_AUDIO)) {
                             beginWalk()
