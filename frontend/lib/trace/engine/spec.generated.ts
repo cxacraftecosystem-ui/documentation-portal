@@ -2297,7 +2297,7 @@ export const RESOURCES = {
     },
   },
   "memoryModel": {
-    "fittedOn": "30 conformance fixtures x 6 edge engines, upper envelope",
+    "fittedOn": "33 conformance fixtures x 6 edge engines, upper envelope",
     "perSourcePixel": 4,
     "perProxyPixel": 44,
     "perWorkingPixel": {
@@ -2369,6 +2369,8 @@ export const NOISE = {
   "traceSmoothSpacePerStrength": 1.05,
   "traceSmoothRangeBase": 0.05,
   "traceSmoothRangePerStrength": 0.0875,
+  "traceSmoothFlatSpacePerStrength": 1.5,
+  "traceSmoothFlatRangePerStrength": 0,
 } as const;
 
 export const COLOUR = {
@@ -2391,4 +2393,4 @@ export const COLOUR = {
   "flattenTolerance": 0.25,
 } as const;
 
-export const ENGINE_VERSION = "1.5.0";
+export const ENGINE_VERSION = "1.7.0";

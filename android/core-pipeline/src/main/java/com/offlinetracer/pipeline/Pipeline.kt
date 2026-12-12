@@ -5,6 +5,7 @@ import com.offlinetracer.imaging.GrayF
 import com.offlinetracer.imaging.Mask
 import com.offlinetracer.imaging.Noise
 import com.offlinetracer.imaging.RgbaImage
+import com.offlinetracer.vector.Vectorize
 import com.offlinetracer.vector.BezierFit
 import com.offlinetracer.vector.ColourRegions
 import com.offlinetracer.vector.ColourSpec
@@ -112,8 +113,13 @@ object Pipeline {
         }
 
         var profile: Classify.SourceProfile? = null
-        val oriented = stage(Stages.ORIENT, variant = { if (profile != null) "on" else "off" }) {
-            if (classify || requested.auto.mode == AutoMode.APPLY) profile = Classify.profile(src)
+        var measured: Classify.SourceProfile? = null
+        val oriented = stage(Stages.ORIENT, variant = { if (measured != null) "on" else "off" }) {
+            val reported = classify || requested.auto.mode == AutoMode.APPLY
+            val smoothed = requested.output.vectorMode != VectorModeParam.COLOUR_REGIONS &&
+                Noise.traceSmoothingRuns(requested.preprocess.denoise.name, requested.preprocess.denoiseStrength)
+            if (reported || smoothed) measured = Classify.profile(src)
+            if (reported) profile = measured
             StageOps.orient(src, requested.preprocess)
         }
 
@@ -182,7 +188,7 @@ object Pipeline {
         val flattened = flattenOutcome.image
         val cleanupParams = noiseOutcome.cleanup
         val processedGray = stage(Stages.CONTRAST, variant = { if (it !== flattened) "on" else "off" }) {
-            StageOps.contrast(flattened, p.preprocess, !colourMode, cancel)
+            StageOps.contrast(flattened, p.preprocess, !colourMode, measured?.kind?.name, cancel)
         }
 
         val shaped: TracedShapes = if (colourMode) {
@@ -235,7 +241,8 @@ object Pipeline {
             }
 
             val traced = stage(Stages.VECTORISE, variant = { "on" }) {
-                StageOps.vectorise(bridged, p.output, dt, notes, cancel)
+                val edges = if (measured?.kind?.name == "TEXTURED") null else Vectorize.EdgeField(processedGray, filtered)
+                StageOps.vectorise(bridged, p.output, dt, notes, cancel, edges)
             }
             val styled = stage(Stages.STYLE) { StageOps.style(traced, p.output) }
             TracedShapes(bridged, dt, styled)
