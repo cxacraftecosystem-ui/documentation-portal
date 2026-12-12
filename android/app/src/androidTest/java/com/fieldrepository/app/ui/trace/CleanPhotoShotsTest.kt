@@ -109,9 +109,9 @@ class CleanPhotoShotsTest {
         save("impl-android-$suffix", compose.onNodeWithTag("design.frame").captureToImage().asAndroidBitmap())
     }
 
-    private fun cleaned(): CleanPlates {
+    private fun cleaned(lit: Boolean = false): CleanPlates {
         val source = photo()
-        val outcome = CleanPhotoEngines.current.clean(RgbaImage(width, height, source.copyOf()), false, CancellationToken())
+        val outcome = CleanPhotoEngines.current.clean(RgbaImage(width, height, source.copyOf()), lit, CancellationToken())
         assertTrue(outcome.derivation.containsKey("sigmaY_before"))
         return CleanPlates(
             before = bitmap(source, width, height).asImageBitmap(),
@@ -148,7 +148,7 @@ class CleanPhotoShotsTest {
     }
 
     @Composable
-    private fun wipe(plates: CleanPlates) {
+    private fun wipe(plates: CleanPlates, lit: Boolean = false) {
         Box(
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)),
             contentAlignment = Alignment.Center,
@@ -156,7 +156,7 @@ class CleanPhotoShotsTest {
             CleanPhotoPanel(
                 state = CleanState.Ready(plates),
                 showEvenOut = CleanPhotoEngines.current.supportsFlatten,
-                evenOut = false,
+                evenOut = lit,
                 saving = false,
                 saveError = null,
                 onEvenOut = {},
@@ -209,6 +209,16 @@ class CleanPhotoShotsTest {
     @Test fun wipeTablet() {
         val plates = cleaned()
         shoot("wipe", tablet = true) { wipe(plates) }
+    }
+
+    @Test fun lightingPhone() {
+        val plates = cleaned(lit = true)
+        shoot("lighting", tablet = false) { wipe(plates, lit = true) }
+    }
+
+    @Test fun lightingTablet() {
+        val plates = cleaned(lit = true)
+        shoot("lighting", tablet = true) { wipe(plates, lit = true) }
     }
 
     @Test fun listPhone() {

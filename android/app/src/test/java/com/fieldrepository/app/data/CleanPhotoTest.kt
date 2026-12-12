@@ -68,7 +68,7 @@ class CleanPhotoTest {
     @Test
     fun theEngineIsAlwaysPresentAndCallsCleanPhotoDirectly() {
         val engine = CleanPhotoEngines.current
-        assertFalse(engine.supportsFlatten)
+        assertEquals(CleanPhoto.CAPABILITIES.evenLighting, engine.supportsFlatten)
         assertEquals(CleanPhoto.JPEG_QUALITY, engine.jpegQuality)
         val outcome = engine.clean(noisy(96, 64), evenOutLighting = true, cancel = CancellationToken())
         assertEquals(96, outcome.image.width)
@@ -79,8 +79,8 @@ class CleanPhotoTest {
         assertTrue("sigmaY_after" in body)
         assertFalse("sigmaYBefore" in body)
         assertEquals(96, body["width"]!!.jsonPrimitive.content.toInt())
-        assertFalse(body["flattened"]!!.jsonPrimitive.boolean)
-        assertFalse(body["params"]!!.jsonObject["evenLighting"]!!.jsonPrimitive.boolean)
+        assertEquals(CleanPhoto.CAPABILITIES.evenLighting, body["flattened"]!!.jsonPrimitive.boolean)
+        assertEquals(CleanPhoto.CAPABILITIES.evenLighting, body["params"]!!.jsonObject["evenLighting"]!!.jsonPrimitive.boolean)
     }
 
     @Test

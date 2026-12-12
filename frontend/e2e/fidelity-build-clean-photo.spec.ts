@@ -182,6 +182,14 @@ for (const [label, size, theme] of [
       await expect(viewer.getByRole("button", { name: "Save" })).toBeEnabled({ timeout: 180_000 });
       await expect(viewer.getByText("Cleaned", { exact: true }).first()).toBeVisible();
       await shoot(page, `wipe-${label}`, false);
+
+      const lighting = viewer.getByRole("switch", { name: /Even out lighting/ });
+      await lighting.click();
+      await expect(lighting).toHaveAttribute("aria-checked", "true");
+      await page.waitForTimeout(500);
+      await expect(viewer.getByText("Cleaning…")).toBeHidden({ timeout: 180_000 });
+      await expect(viewer.getByRole("button", { name: "Save" })).toBeEnabled({ timeout: 180_000 });
+      await shoot(page, `lighting-${label}`, false);
     } finally {
       console.log(`[clean-photo ${label}] unanswered: ${[...new Set(fake.unanswered)].join(", ")}`);
       await context.close();
