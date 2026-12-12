@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Camera, Check, Crosshair, Grid3x3, Ruler, X, ZoomIn, ZoomOut } from "lucide-react";
 
+import { ButtonRow } from "@/components/ui/ButtonRow";
 import { Dropdown } from "@/components/ui/Dropdown";
 import {
   DEFAULT_GRID_PITCH_ID,
@@ -14,8 +15,14 @@ import {
   statedLength,
   type GridPitchId
 } from "@/components/media/recordMeasure";
+import { exportSizeLabel, scaleFromReference } from "@/lib/photoScale";
+import { rememberPhotoScale } from "@/lib/photoScaleMemory";
+import type { PhotoScale } from "@/lib/trace/engine/trueScale";
 import {
   LENGTH_UNITS,
+  MIN_REFERENCE_PIXELS,
+  convertLength,
+  distanceBetween,
   markSigmaForDisplayScale,
   measureByRectification,
   measureBySameScale,
@@ -41,6 +48,7 @@ type Mode = "SCALE" | "RECTIFY";
 type ReferenceKind = "GRID" | "KNOWN";
 
 const SCALE_MARKS: MarkId[] = ["refA", "refB", "tgtA", "tgtB"];
+const REFERENCE_MARKS: MarkId[] = ["refA", "refB"];
 const RECTIFY_MARKS: MarkId[] = ["c0", "c1", "c2", "c3", "tgtA", "tgtB"];
 
 const MARK_LABELS: Record<MarkId, { badge: string; name: string }> = {
@@ -94,22 +102,36 @@ function capturePointer(element: Element, pointerId: number): void {
   }
 }
 
+type ScaleReading = { ok: true; scale: PhotoScale } | { ok: false; reason: string };
+
+const NO_COLUMNS: MeasureColumn[] = [];
+const NO_VALUES: Record<string, string> = {};
+
 export function RecordPhotoMeasure({
-  columns,
-  values,
+  columns = NO_COLUMNS,
+  values = NO_VALUES,
   onPropose,
   onPhotoChange,
-  disabled
+  disabled,
+  photo,
+  referenceOnly = false,
+  onScale,
+  onClose
 }: {
-  columns: MeasureColumn[];
-  values: Record<string, string>;
-  onPropose: (key: string, text: string, method: MeasurementMarker) => void;
-  onPhotoChange: (photo: { file: File; isGrid: boolean } | null) => void;
+  columns?: MeasureColumn[];
+  values?: Record<string, string>;
+  onPropose?: (key: string, text: string, method: MeasurementMarker) => void;
+  onPhotoChange?: (photo: { file: File; isGrid: boolean } | null) => void;
   disabled?: boolean;
+  photo?: Blob | null;
+  referenceOnly?: boolean;
+  onScale?: (scale: PhotoScale) => void;
+  onClose?: () => void;
 }) {
   const panelId = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(referenceOnly);
   const [file, setFile] = useState<File | null>(null);
+  const shown: Blob | null = referenceOnly ? (photo ?? null) : file;
   const [url, setUrl] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("SCALE");
   const [referenceKind, setReferenceKind] = useState<ReferenceKind>("GRID");
@@ -136,24 +158,24 @@ export function RecordPhotoMeasure({
   const gestureMoved = useRef(false);
 
   const pitch = gridPitchById(pitchId);
-  const needed = mode === "SCALE" ? SCALE_MARKS : RECTIFY_MARKS;
+  const needed = referenceOnly ? REFERENCE_MARKS : mode === "SCALE" ? SCALE_MARKS : RECTIFY_MARKS;
 
   useEffect(() => {
-    if (!file) {
+    if (!shown) {
       setUrl(null);
       return;
     }
-    const next = URL.createObjectURL(file);
+    const next = URL.createObjectURL(shown);
     setUrl(next);
     return () => URL.revokeObjectURL(next);
-  }, [file]);
+  }, [shown]);
 
   const reportPhoto = useRef(onPhotoChange);
   useEffect(() => {
     reportPhoto.current = onPhotoChange;
   });
   useEffect(() => {
-    reportPhoto.current(file ? { file, isGrid: referenceKind === "GRID" } : null);
+    reportPhoto.current?.(file ? { file, isGrid: referenceKind === "GRID" } : null);
   }, [file, referenceKind]);
 
   useEffect(() => {
@@ -431,7 +453,28 @@ export function RecordPhotoMeasure({
     });
   }, [allPlaced, markSigmaPx, marks, mode, scaleReference, rectReference]);
 
-  if (!columns.length) return null;
+  const referenceReading: ScaleReading | null = useMemo(() => {
+    if (!referenceOnly || !marks.refA?.placed || !marks.refB?.placed || !scaleReference.ok) return null;
+    const referencePixels = distanceBetween(marks.refA.point, marks.refB.point);
+    if (referencePixels < MIN_REFERENCE_PIXELS) {
+      return {
+        ok: false,
+        reason: `The reference is too short (${Math.round(referencePixels)} px). Zoom in and spread the marks.`
+      };
+    }
+    const lengthMm = convertLength(scaleReference.length, scaleReference.unit, "mm");
+    const scale = lengthMm === null ? null : scaleFromReference(referencePixels, lengthMm);
+    return scale === null ? { ok: false, reason: "Enter a valid reference length." } : { ok: true, scale };
+  }, [referenceOnly, marks, scaleReference]);
+
+  useEffect(() => {
+    if (referenceOnly || file === null || mode !== "SCALE" || result === null || !result.ok || !scaleReference.ok) return;
+    const lengthMm = convertLength(scaleReference.length, scaleReference.unit, "mm");
+    const scale = lengthMm === null ? null : scaleFromReference(result.referencePixels, lengthMm);
+    if (scale !== null) rememberPhotoScale(file, scale);
+  }, [referenceOnly, file, mode, result, scaleReference]);
+
+  if (!columns.length && !referenceOnly) return null;
 
   if (!open) {
     return (
@@ -461,24 +504,33 @@ export function RecordPhotoMeasure({
   }
 
   return (
-    <section className="grid gap-3 rounded-lg border border-line-200 bg-surface-50 p-4" id={panelId}>
+    <section
+      className="grid gap-3 rounded-lg border border-line-200 bg-surface-50 p-4"
+      id={panelId}
+      data-testid={referenceOnly ? "photo-scale-reference" : undefined}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2">
           <Ruler className="h-4 w-4 shrink-0 text-ink-500" aria-hidden />
-          <h3 className="font-display text-lg font-bold text-ink-900">Measure from a photograph</h3>
+          <h3 className="font-display text-lg font-bold text-ink-900">
+            {referenceOnly ? "Set the scale" : "Measure from a photograph"}
+          </h3>
         </span>
         <button
           type="button"
           className="inline-flex items-center gap-1 text-xs font-medium text-ink-500 underline"
           aria-expanded
           aria-controls={panelId}
-          onClick={() => setOpen(false)}
+          onClick={() => (referenceOnly ? onClose?.() : setOpen(false))}
         >
           <X className="h-3 w-3" aria-hidden />
           Close
         </button>
       </div>
 
+      {referenceOnly ? (
+        <p className="text-xs leading-5 text-ink-500">Mark both ends of something of known size.</p>
+      ) : (
       <div className="grid gap-1">
         <span className="field-label">Photograph</span>
         <input
@@ -501,9 +553,11 @@ export function RecordPhotoMeasure({
           </p>
         )}
       </div>
+      )}
 
-      {!file ? null : (
+      {!shown ? null : (
         <>
+          {referenceOnly ? null : (
           <div className="grid gap-1">
             <span className="field-label">Method</span>
             <div className="flex flex-wrap gap-2">
@@ -533,13 +587,14 @@ export function RecordPhotoMeasure({
               ))}
             </div>
           </div>
+          )}
 
           {mode === "SCALE" ? (
             <p className="flex items-start gap-2 rounded-md border border-amber-500 bg-amber-100 px-2.5 py-2 text-xs leading-5 text-amber-800">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
               <span>
-                Only accurate when the reference and object lie <strong>flat, square to the camera</strong>. If the
-                photo is angled, use four corners.
+                Only accurate when the reference and object lie <strong>flat, square to the camera</strong>.
+                {referenceOnly ? null : " If the photo is angled, use four corners."}
               </span>
             </p>
           ) : (
@@ -888,20 +943,97 @@ export function RecordPhotoMeasure({
             )}
           </div>
 
-          <MeasurementReadout
-            result={result}
-            allPlaced={allPlaced}
-            needed={needed}
-            marks={marks}
-            referenceReason={referenceKind === "GRID" ? null : referenceReason}
-            columns={columns}
-            values={values}
-            disabled={disabled}
-            onPropose={onPropose}
-          />
+          {referenceOnly ? (
+            <ScaleReadout
+              reading={referenceReading}
+              allPlaced={allPlaced}
+              needed={needed}
+              marks={marks}
+              referenceReason={referenceKind === "GRID" ? null : referenceReason}
+              natural={natural}
+              disabled={disabled}
+              onUse={(scale) => onScale?.(scale)}
+            />
+          ) : (
+            <MeasurementReadout
+              result={result}
+              allPlaced={allPlaced}
+              needed={needed}
+              marks={marks}
+              referenceReason={referenceKind === "GRID" ? null : referenceReason}
+              columns={columns}
+              values={values}
+              disabled={disabled}
+              onPropose={(key, text, method) => onPropose?.(key, text, method)}
+            />
+          )}
         </>
       )}
     </section>
+  );
+}
+
+function ScaleReadout({
+  reading,
+  allPlaced,
+  needed,
+  marks,
+  referenceReason,
+  natural,
+  disabled,
+  onUse
+}: {
+  reading: ScaleReading | null;
+  allPlaced: boolean;
+  needed: MarkId[];
+  marks: Partial<Record<MarkId, Mark>>;
+  referenceReason: string | null;
+  natural: { width: number; height: number } | null;
+  disabled?: boolean;
+  onUse: (scale: PhotoScale) => void;
+}) {
+  if (!allPlaced) {
+    const remaining = needed.filter((id) => !marks[id]?.placed);
+    return (
+      <p className="text-xs leading-5 text-ink-500">
+        Place {remaining.length} more ({remaining.map((id) => MARK_LABELS[id].badge).join(", ")}).
+      </p>
+    );
+  }
+
+  if (referenceReason) {
+    return <p className="text-xs leading-5 text-ink-500">{referenceReason}</p>;
+  }
+
+  if (!reading) return null;
+
+  if (!reading.ok) {
+    return (
+      <p
+        role="status"
+        className="flex items-start gap-2 rounded-md border border-amber-500 bg-amber-100 px-2.5 py-2 text-xs leading-5 text-amber-800"
+      >
+        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+        <span>{reading.reason}</span>
+      </p>
+    );
+  }
+
+  return (
+    <div className="grid gap-3 rounded-md border border-purple-300 bg-card p-3">
+      <div className="grid gap-0.5 text-center">
+        <p className="field-label">Whole photograph</p>
+        <p className="font-display text-2xl font-bold tabular-nums text-ink-900">
+          {natural ? exportSizeLabel(natural.width, natural.height, reading.scale.mmPerPx) : null}
+        </p>
+      </div>
+      <ButtonRow>
+        <button type="button" className="field-button" disabled={disabled} onClick={() => onUse(reading.scale)}>
+          <Check className="h-4 w-4" aria-hidden />
+          Use this scale
+        </button>
+      </ButtonRow>
+    </div>
   );
 }
 

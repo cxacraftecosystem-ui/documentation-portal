@@ -326,6 +326,7 @@ function engineImportsIn(file: string): string[] {
 
 const SETTINGS_SPEC = "@/lib/trace/engine/spec.generated";
 const IMAGE_DECODER = "@/lib/trace/imageDecode";
+const TRUE_SCALE = "@/lib/trace/engine/trueScale";
 
 test("the image decoder the page bundles reads only the decode limits and the spec", () => {
   const lib = join(__dirname, "..", "lib", "trace");
@@ -342,7 +343,10 @@ test("nothing reachable from TracePanel imports the engine at the top level, apa
   const closure = staticClosureFrom(join(TRACE_DIR, "TracePanel.tsx"));
   const found = closure.flatMap(engineImportsIn);
   expect(found, "the settings table no longer reads the generated spec").toContain(`traceParamTable.ts → ${SETTINGS_SPEC}`);
-  const offenders = found.filter((entry) => !entry.endsWith(`→ ${SETTINGS_SPEC}`) && !entry.endsWith(`→ ${IMAGE_DECODER}`));
+  const offenders = found.filter(
+    (entry) =>
+      !entry.endsWith(`→ ${SETTINGS_SPEC}`) && !entry.endsWith(`→ ${IMAGE_DECODER}`) && !entry.endsWith(`→ ${TRUE_SCALE}`)
+  );
   expect(offenders, "a module on the page's bundle imports the engine at the top level").toEqual([]);
 
   const names = closure.map((file) => file.split(/[\\/]/).pop());
@@ -350,6 +354,15 @@ test("nothing reachable from TracePanel imports the engine at the top level, apa
     expect(names, `the import walk never reached ${expected}`).toContain(expected);
   }
   expect(names, "geometryToDocument is no longer behind a dynamic import").not.toContain("geometryToDocument.ts");
+});
+
+test("the true-scale arithmetic the page bundles imports nothing", () => {
+  const file = join(__dirname, "..", "lib", "trace", "engine", "trueScale.ts");
+  const parsed = ts.createSourceFile(file, read(file), ts.ScriptTarget.ES2020, true);
+  const imports = parsed.statements.filter(
+    (statement) => ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)
+  );
+  expect(imports, "trueScale.ts now pulls more of the engine into the page bundle").toEqual([]);
 });
 
 test("the settings spec the page bundles is plain data that imports nothing", () => {
