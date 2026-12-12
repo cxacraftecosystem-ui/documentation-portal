@@ -102,7 +102,7 @@ class LearnedModelsShotsTest {
 
     private fun denoise(installed: Boolean, downloading: Boolean, received: Long = 0L): TraceLearned {
         val model = IMAGE_MODEL_NAFNET
-        val step = learnedDenoiseStep(model.artifactId in offered, installed, downloading, probe, beneficial = true)!!
+        val step = learnedDenoiseStep(model.artifactId in offered, installed, downloading, probe)!!
         return TraceLearned(step, model.file.bytes, received)
     }
 
