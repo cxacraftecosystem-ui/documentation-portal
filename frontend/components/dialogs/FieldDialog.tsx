@@ -45,6 +45,21 @@ function onDocumentFocusIn(event: FocusEvent) {
   lastFocusedOutsideDialog = target;
 }
 
+function restoreFocusUnlessMoved(target: HTMLElement) {
+  let interacted = false;
+  const onPointerDown = () => {
+    interacted = true;
+  };
+  document.addEventListener("pointerdown", onPointerDown, true);
+  requestAnimationFrame(() => {
+    document.removeEventListener("pointerdown", onPointerDown, true);
+    const active = document.activeElement;
+    const movedOn = active instanceof HTMLElement && active !== document.body && !active.closest("[data-field-dialog]");
+    if (interacted || movedOn || !document.contains(target)) return;
+    target.focus({ preventScroll: true });
+  });
+}
+
 function installFocusTracker() {
   if (typeof document === "undefined") return;
   focusTrackerRefs += 1;
@@ -169,9 +184,7 @@ export function FieldDialog({
       unlockScroll();
       const target = restoreFocusRef.current;
       restoreFocusRef.current = null;
-      if (target && document.contains(target)) {
-        requestAnimationFrame(() => target.focus({ preventScroll: true }));
-      }
+      if (target && document.contains(target)) restoreFocusUnlessMoved(target);
     };
   }, [open, instanceId]);
 
