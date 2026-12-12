@@ -1,0 +1,403 @@
+{
+  "format": "trace-conformance-expected@1",
+  "id": "corners-curves",
+  "stageIds": [
+    "orient",
+    "perspective",
+    "downscale",
+    "noise",
+    "matte",
+    "crop",
+    "chroma",
+    "grayscale",
+    "deblock",
+    "denoise",
+    "flatten",
+    "contrast",
+    "edge",
+    "binarise",
+    "morphology",
+    "blobs",
+    "skeleton",
+    "prune",
+    "bridge",
+    "distance",
+    "vectorise",
+    "style",
+    "assemble"
+  ],
+  "stages": [
+    {
+      "id": "orient",
+      "kind": "rgba",
+      "width": 240,
+      "height": 180,
+      "mean": 0.8960006656983741,
+      "std": 0.1899861826817172,
+      "q": [
+        0.09673202614379085,
+        0.2928104575163399,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536
+      ],
+      "peakBytes": 2073600
+    },
+    {
+      "id": "perspective",
+      "kind": "rgba",
+      "width": 240,
+      "height": 180,
+      "mean": 0.8960006656983741,
+      "std": 0.1899861826817172,
+      "q": [
+        0.09673202614379085,
+        0.2928104575163399,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536
+      ],
+      "peakBytes": 172800
+    },
+    {
+      "id": "downscale",
+      "kind": "rgba",
+      "width": 240,
+      "height": 180,
+      "mean": 0.8960006656983741,
+      "std": 0.1899861826817172,
+      "q": [
+        0.09673202614379085,
+        0.2928104575163399,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536
+      ],
+      "peakBytes": 172800
+    },
+    {
+      "id": "noise",
+      "kind": "none",
+      "peakBytes": 172800
+    },
+    {
+      "id": "matte",
+      "kind": "rgba",
+      "width": 240,
+      "height": 180,
+      "mean": 0.8960006656983741,
+      "std": 0.1899861826817172,
+      "q": [
+        0.09673202614379085,
+        0.2928104575163399,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536
+      ],
+      "peakBytes": 172800
+    },
+    {
+      "id": "crop",
+      "kind": "rgba",
+      "width": 240,
+      "height": 180,
+      "mean": 0.8960006656983741,
+      "std": 0.1899861826817172,
+      "q": [
+        0.09673202614379085,
+        0.2928104575163399,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536
+      ],
+      "peakBytes": 172800
+    },
+    {
+      "id": "chroma",
+      "kind": "rgba",
+      "width": 240,
+      "height": 180,
+      "mean": 0.8960006656983741,
+      "std": 0.1899861826817172,
+      "q": [
+        0.09673202614379085,
+        0.2928104575163399,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536,
+        0.9477124183006536
+      ],
+      "peakBytes": 172800
+    },
+    {
+      "id": "grayscale",
+      "kind": "gray",
+      "width": 240,
+      "height": 180,
+      "mean": 0.9013465737061644,
+      "std": 0.19097887817025774,
+      "q": [
+        0.0979137271642685,
+        0.2958470582962036,
+        0.9533293843269348,
+        0.9533293843269348,
+        0.9533293843269348,
+        0.9533293843269348,
+        0.9533293843269348
+      ],
+      "peakBytes": 345600
+    },
+    {
+      "id": "deblock",
+      "kind": "gray",
+      "width": 240,
+      "height": 180,
+      "mean": 0.9013465737061644,
+      "std": 0.19097887817025774,
+      "q": [
+        0.0979137271642685,
+        0.2958470582962036,
+        0.9533293843269348,
+        0.9533293843269348,
+        0.9533293843269348,
+        0.9533293843269348,
+        0.9533293843269348
+      ],
+      "peakBytes": 345600
+    },
+    {
+      "id": "denoise",
+      "kind": "gray",
+      "width": 240,
+      "height": 180,
+      "mean": 0.9013465737061644,
+      "std": 0.19097887817025774,
+      "q": [
+        0.0979137271642685,
+        0.2958470582962036,
+        0.9533293843269348,
+        0.9533293843269348,
+        0.9533293843269348,
+        0.9533293843269348,
+        0.9533293843269348
+      ],
+      "peakBytes": 345600
+    },
+    {
+      "id": "flatten",
+      "kind": "gray",
+      "width": 240,
+      "height": 180,
+      "mean": 0.9013465737061644,
+      "std": 0.19097887817025774,
+      "q": [
+        0.0979137271642685,
+        0.2958470582962036,
+        0.9533293843269348,
+        0.9533293843269348,
+        0.9533293843269348,
+        0.9533293843269348,
+        0.9533293843269348
+      ],
+      "peakBytes": 388800
+    },
+    {
+      "id": "contrast",
+      "kind": "gray",
+      "width": 240,
+      "height": 180,
+      "mean": 0.9119476120986252,
+      "std": 0.1840642278988279,
+      "q": [
+        0.12066230922937393,
+        0.3637690544128418,
+        0.9558387994766235,
+        0.963464081287384,
+        0.9647058844566345,
+        0.9647058844566345,
+        0.9647058844566345
+      ],
+      "peakBytes": 864000
+    },
+    {
+      "id": "edge",
+      "kind": "gray",
+      "width": 240,
+      "height": 180,
+      "mean": 0.9206614281021466,
+      "std": 0.27009043459855436,
+      "q": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "peakBytes": 2592000
+    },
+    {
+      "id": "binarise",
+      "kind": "mask",
+      "width": 240,
+      "height": 180,
+      "count": 3430,
+      "components": 4,
+      "hash": "cd6b67f169be0066",
+      "peakBytes": 561600
+    },
+    {
+      "id": "morphology",
+      "kind": "mask",
+      "width": 240,
+      "height": 180,
+      "count": 3472,
+      "components": 4,
+      "hash": "97e0634ead48504a",
+      "peakBytes": 518400
+    },
+    {
+      "id": "blobs",
+      "kind": "mask",
+      "width": 240,
+      "height": 180,
+      "count": 3472,
+      "components": 4,
+      "hash": "97e0634ead48504a",
+      "peakBytes": 648000
+    },
+    {
+      "id": "skeleton",
+      "kind": "mask",
+      "width": 240,
+      "height": 180,
+      "count": 934,
+      "components": 4,
+      "hash": "53371b87668edcb7",
+      "peakBytes": 648000
+    },
+    {
+      "id": "prune",
+      "kind": "mask",
+      "width": 240,
+      "height": 180,
+      "count": 916,
+      "components": 4,
+      "hash": "00f866ba108804f8",
+      "peakBytes": 691200
+    },
+    {
+      "id": "bridge",
+      "kind": "mask",
+      "width": 240,
+      "height": 180,
+      "count": 916,
+      "components": 4,
+      "hash": "00f866ba108804f8",
+      "peakBytes": 432000
+    },
+    {
+      "id": "distance",
+      "kind": "gray",
+      "width": 240,
+      "height": 180,
+      "mean": 0.11173708702679033,
+      "std": 0.4002788477389281,
+      "q": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2
+      ],
+      "peakBytes": 1123200
+    },
+    {
+      "id": "vectorise",
+      "kind": "shapes",
+      "paths": 52,
+      "nodes": 119,
+      "length": 1062.5258096696596,
+      "bbox": [
+        13,
+        28,
+        226,
+        169.66454531997442
+      ],
+      "peakBytes": 781408
+    },
+    {
+      "id": "style",
+      "kind": "shapes",
+      "paths": 52,
+      "nodes": 119,
+      "length": 1062.5258096696596,
+      "bbox": [
+        13,
+        28,
+        226,
+        169.66454531997442
+      ],
+      "peakBytes": 569216
+    },
+    {
+      "id": "assemble",
+      "kind": "document",
+      "width": 240,
+      "height": 180,
+      "paths": 52,
+      "nodes": 119,
+      "length": 1062.5258096696596,
+      "bbox": [
+        13,
+        28,
+        226,
+        169.66454531997442
+      ],
+      "peakBytes": 569216
+    }
+  ],
+  "raster": {
+    "width": 240,
+    "height": 180,
+    "bits": "eNrtWL2O1DAQHsdRNghrN2WQVqc8gumuQJBHiURDeSWlxZPwCJSULniQpaK9Egl0QbbH/5McB7pup/jiy5c44/HM59kDuNrVrvYcdlJws83+Wtf1skUeNAC82WLtrIfs1hyHlwQrlit7uaXZzl1EyuowGnGKhGSfw/AO7+iE/VLNsiTsGEYKBzKyTR9cLr5vWVG4nDndtdXNLrJtW02YLKkNT8rKPQDR+NEU7kW2D/MsRPh6Vgc8jkZWvxFnGYIP8WvRgwH2WLnLTgQrE3au2CHxb4+dH2GXHVYHDylWPcLKbZbFMbFeHnOCiFUD0G+zXcw2gj3HgiX29zYUJpUb9wDwY13JvGKrckrxUOfk6t7xCV7k85BUYl0LY84WdZTU2qGuwaTWjnX9NpE917XPIN+VQjdUHrtCc3QenUKvlnyFhdbJfIWFTopCUHKN7QpBOWf6zIs0y7Wdlcr4E4DfVyninzqt60OVuDzZ92Rbx0r6UqO0PhqH+pxIUkKFxKTMOsu2Dje7JDZvsLI8YjIbigx6Mrs/M3sOVhZnSG5TkddPZ/VenGErzvNfsMve/iZqk5v6d5Yp4L8zaSrY7qA2WZPwlx32DmQqawWrQQR1L0LITdZ0NTujnh3NI4IOUmM/qVs6DI1VsKVNROUSk6Wz2iBdobKvAbBR4UlDwkUAZI92Bsd2nQdkhVUo3sSexgKWTu8y9pP7o/GAgtG7oLx3EsM94BpeuGW/xa7FA0bnlGpOxWabI5mHvuoNASYTIgsj1AllexoLwy4ryapRCJKsixlh2mUXsmpmhJmsiwlBk+9OAfbeVWTVyABU5g8BqFNgDECxfYDKbLfkgTp9hCEEybaG8FCZMA+0CE9ke6xkopxdBjaGaEh2wHJuSBmRhhgQCvtoWG4InrDcnZD8m9k5Zh5hSdLd3PoOajHEhOC/JrzDs9niBcGnC/c/yUy6qNkDdhwuEbRLF609+E3VKEGGXQL4bVtcd2TneB3Ah146l20yvQrgfR3dj1fr3csAPnzC9UVN6E46nwzmo+byoe5mOqeZjVtQW6eocRQvbV0aDE8dqFlwt0HTHdTsbk90B7W42yN94ki3z8J1iqWdnXwcfHtb/GvAdYzsO3nuM2z5313//fJf9gdj3Jx5"
+  },
+  "notes": [
+    "Auto-detection is set to suggest only, so nothing below was actually changed.",
+    "Auto-detection read this as line art (71% sure) and applied \"Sketch & drawing\", which changed the noise filter (median), local contrast, now off, simplify, minimum blob area and spur pruning.",
+    "Measured noise 0.7 on 0 to 255 (effective 0.7), so no smoothing was needed.",
+    "Dropped 98 paths shorter than 3 px, and kept 52 paths.",
+    "Fitted 52 paths with 119 nodes, 2.3 nodes per path."
+  ],
+  "classifier": {
+    "kind": "LINE_ART",
+    "confidence": 0.714,
+    "subject": "sketch"
+  },
+  "outline": {
+    "kind": "outline",
+    "paths": 52,
+    "nodes": 1064,
+    "length": 2412.962891314294,
+    "bbox": [
+      12.374047609999309,
+      27.23078084188734,
+      226.73104923889622,
+      170.46449463727797
+    ]
+  }
+}
